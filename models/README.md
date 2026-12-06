@@ -62,6 +62,17 @@ cajas. El adaptador la restaura al cargar (`restore_decoder_bbox_head`, con avis
 cabeza como `bbox_embed.0.*` y no pasa por ahí. Si `sha256sum -c` de la lista de huellas dice que el
 `model.safetensors` de base no coincide, volver a bajarlo con `make download-models`: un archivo guardado con
 `save_pretrained` desde una carga rota conserva la cabeza sin entrenar.
+
+✎ 2026-12-06 — **qué se restaura, y qué pasó en la biblioteca.** Son seis tensores: los pesos y los sesgos de las
+tres capas de la cabeza (`model.decoder.bbox_embed.0.layers.{0,1,2}`). El adaptador los copia del mismo archivo
+publicado; no hay entrenamiento. La biblioteca corrigió el defecto en la versión 5.21.0
+([huggingface/transformers#49827](https://github.com/huggingface/transformers/pull/49827), integrado el 2026-10-22
+y publicado el 2026-10-26), ocho días antes de que se detectara acá con la versión fijada, y un tercero lo reportó
+después ([#50774](https://github.com/huggingface/transformers/issues/50774), 2026-11-15). Probado con este archivo:
+las versiones 5.0.0, 5.12.1 y 5.20.2 no cargan la cabeza; la 4.57.6 y de la 5.21.0 en adelante, sí, y la 5.21.0
+sin tocar da la misma salida que la 5.12.1 con `restore_decoder_bbox_head`. Con una versión ya corregida la función
+comprueba que la cabeza coincide con la del archivo y no hace nada. La versión fijada sigue siendo la 5.12.1, que
+es con la que se midió.
 | `mm-grounding-dino/original/mm_grounding_dino_tiny_o365v1_goldg_v3det/` (archivado) | 692 MB | [HF: openmmlab-community](https://huggingface.co/openmmlab-community/mm_grounding_dino_tiny_o365v1_goldg_v3det) | Apache-2.0 |
 | `mm-grounding-dino/original/mm_grounding_dino_base_all/` (archivado) | 936 MB | [HF: openmmlab-community](https://huggingface.co/openmmlab-community/mm_grounding_dino_base_all) | Apache-2.0 |
 | `mm-grounding-dino/original/mm_grounding_dino_large_all/` (archivado) | 1376 MB | [HF: openmmlab-community](https://huggingface.co/openmmlab-community/mm_grounding_dino_large_all) | Apache-2.0 |

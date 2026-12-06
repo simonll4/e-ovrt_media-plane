@@ -69,10 +69,12 @@ def restore_decoder_bbox_head(model, source: str) -> bool:
     """Carga la cabeza de cajas del decoder cuando ``from_pretrained`` la deja sin entrenar.
 
     El checkpoint oficial de ``IDEA-Research/grounding-dino-base`` guarda la cabeza compartida
-    como ``model.decoder.bbox_embed.0.*``. transformers 5.x la ata a ``bbox_embed`` y no mapea
-    ese nombre: la cabeza queda en valores de inicialización (última capa en cero, así que el
-    decoder no refina las cajas) y ``missing_keys`` sale vacío, sin aviso. ``tiny`` guarda la
-    cabeza como ``bbox_embed.0.*`` y no pasa por acá. Devuelve True si copió algo.
+    como ``model.decoder.bbox_embed.0.*``. transformers, de la 5.0.0 a la 5.20.2, la ata a
+    ``bbox_embed`` y no mapea ese nombre: la cabeza queda en valores de inicialización (última
+    capa en cero, así que el decoder no refina las cajas) y ``missing_keys`` sale vacío, sin
+    aviso. La biblioteca lo corrigió en la 5.21.0 (huggingface/transformers#49827); con esa
+    versión o una posterior, acá no se copia nada. ``tiny`` guarda la cabeza como
+    ``bbox_embed.0.*`` y no pasa por acá. Devuelve True si copió algo.
     """
     path = _checkpoint_safetensors(source)
     if path is None:

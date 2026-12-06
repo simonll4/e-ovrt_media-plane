@@ -208,8 +208,17 @@ def _make_detector(
     import torch
     from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
 
+    from eovrt_media.models.grounding_dino_adapter import restore_decoder_bbox_head
+
     processor = AutoProcessor.from_pretrained(MODEL_ID)
-    model = AutoModelForZeroShotObjectDetection.from_pretrained(MODEL_ID).to(device)
+    model = AutoModelForZeroShotObjectDetection.from_pretrained(MODEL_ID)
+    # ✎ 2026-12-06: transformers 5.0.0–5.20.2 deja sin cargar la cabeza de cajas de GDINO-base
+    # (ver models/README.md). Hasta esta fecha la herramienta cargaba el modelo sin restaurarla:
+    # las pre-anotaciones de julio de 2026 salieron con la caja que propone el encoder, sin
+    # refinar. No cambia la referencia (una persona corrigió cada caja en CVAT), pero una
+    # pre-anotación nueva tiene que salir del modelo completo.
+    restore_decoder_bbox_head(model, MODEL_ID)
+    model = model.to(device)
     model.eval()
 
     unmatched_spans: Counter[str] = Counter()
