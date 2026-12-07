@@ -73,6 +73,13 @@ las versiones 5.0.0, 5.12.1 y 5.20.2 no cargan la cabeza; la 4.57.6 y de la 5.21
 sin tocar da la misma salida que la 5.12.1 con `restore_decoder_bbox_head`. Con una versión ya corregida la función
 comprueba que la cabeza coincide con la del archivo y no hace nada. La versión fijada sigue siendo la 5.12.1, que
 es con la que se midió.
+
+✎ 2026-12-07 — **qué cambió en las cifras, y otra diferencia de la misma versión.** Con la cabeza restaurada, el
+mAP50 de base en el banco de imágenes quedó igual (0,5249 → 0,5248) y el F1 por episodio en el rodaje pasó de 0,714
+a 0,676 (un episodio detectado menos, de 33, y dos falsas alertas más); ninguna conclusión cambió. Aparte, la
+5.12.1 procesa distinto las posiciones del texto del prompt en Grounding DINO (tiny y base): la biblioteca lo
+corrigió en la 5.23.0 ([#49886](https://github.com/huggingface/transformers/pull/49886)). No es un peso, así que
+ninguna huella lo ve, y el adaptador no lo corrige: los resultados del proyecto son los de la versión fijada.
 | `mm-grounding-dino/original/mm_grounding_dino_tiny_o365v1_goldg_v3det/` (archivado) | 692 MB | [HF: openmmlab-community](https://huggingface.co/openmmlab-community/mm_grounding_dino_tiny_o365v1_goldg_v3det) | Apache-2.0 |
 | `mm-grounding-dino/original/mm_grounding_dino_base_all/` (archivado) | 936 MB | [HF: openmmlab-community](https://huggingface.co/openmmlab-community/mm_grounding_dino_base_all) | Apache-2.0 |
 | `mm-grounding-dino/original/mm_grounding_dino_large_all/` (archivado) | 1376 MB | [HF: openmmlab-community](https://huggingface.co/openmmlab-community/mm_grounding_dino_large_all) | Apache-2.0 |
@@ -89,8 +96,17 @@ usaban el mismo adapter `grounding_dino` (transformers >= 4.50, model_type
 `mm-grounding-dino`). Sus catálogos fueron archivados en
 `configs/_archive/mm-grounding-dino/` y `scripts/download_models.sh` **ya no
 descarga sus pesos**. Resultado histórico: MM-GDINO-tiny fue **descartado en el
-Sprint 2 por bounding boxes rotos**; ninguna variante de la familia fue
-ejercitada por corridas ni tests desde entonces. Los pesos que queden en disco
+Sprint 2 por bounding boxes rotos**. ✎ 2026-12-07: esas cajas no eran del
+checkpoint. Eran del mismo defecto de carga de `transformers` 5.12.1
+(#49827): en los tres checkpoints MM-GDINO, las capas 1 a 5 de la cabeza de
+cajas del decoder reciben la de la capa 0, sin aviso. Con la 5.21.0 el mismo
+archivo da cajas normales. Medida después en `bench_v3` con la carga
+corregida (control de desarrollo), ninguna variante supera a
+`gdino-tiny-560`; ver la nota del 2026-12-07 en
+`e-ovrt_experimental-setup/results/bench_imagenes/index.md`. La familia sigue
+archivada: `restore_decoder_bbox_head` restaura solo la cabeza compartida de
+`grounding-dino-base` y no corrige estos checkpoints, que tienen una cabeza
+por capa. Los pesos que queden en disco
 bajo `models/mm-grounding-dino/` son un remanente local.
 
 **Finetunes EPP de terceros**: a la fecha (2026-06) no hay finetunes públicos
