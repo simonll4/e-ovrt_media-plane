@@ -87,6 +87,33 @@ ninguna huella lo ve, y el adaptador no lo corrige: los resultados del proyecto 
 Documentación de referencia: [Ultralytics YOLOE](https://docs.ultralytics.com/models/yoloe/)
 y [Transformers Grounding DINO](https://huggingface.co/docs/transformers/model_doc/grounding-dino).
 
+**YOLOE-26: qué corre de cada checkpoint (✎ 2026-12-08).** Inspección en CPU con `ultralytics` 8.4.86 (la fijada)
+y el adaptador real. No cambia ninguna salida ni ningún resultado medido.
+
+- **Solo hay pesos de segmentación.** Ultralytics publica YOLOE-26 únicamente como segmentación de instancias
+  (`-seg.pt` y `-seg-pf.pt`), sin un archivo de detección. El adaptador carga ese archivo tal cual. En cada cuadro,
+  la cabeza calcula prototipos y coeficientes de máscara, y el predictor arma la máscara de cada detección
+  (`_patch_process_mask_for_fp16` existe para que ese paso funcione en media precisión). El adaptador lee solo cajas,
+  clases y puntajes.
+- **Lo que cuestan las máscaras.** Armado como detector desde los mismos pesos
+  (`YOLOE("yoloe-26s.yaml").load("yoloe-26s-seg.pt")`, la receta de la documentación), las cajas, clases y puntajes
+  salen idénticos. Las operaciones por cuadro, a 640, bajan de 35,5 a 21,9 GFLOPs en la 26s y de 316,9 a 197,2 en la
+  26x: **la rama de máscaras es el 38 %**. El tiempo en GPU no se midió.
+- **Qué implica para la velocidad.** Las cifras de velocidad de YOLOE del proyecto incluyen ese costo. Juega en
+  contra de YOLOE frente a Grounding DINO, no a favor.
+- **El texto se precalcula, pero no se pliega.** `set_classes` codifica las frases una vez por vocabulario, no por
+  cuadro. Pero la cabeza no queda reparametrizada (`head.is_fused` es `False`; `model.is_fused()` da `True` porque
+  mira otra cosa, las Conv+BN). Ultralytics pliega el texto al exportar, no al predecir con PyTorch. Plegarlo da el
+  mismo resultado y ahorraría el 3,2 % de las operaciones en la 26s y el 1,0 % en la 26x.
+- **No se cambia nada.** Ni la rama de máscaras ni el plegado: los cuatro perfiles corren como se publicaron, en
+  PyTorch y sin exportar. En un despliegue de producción, YOLOE se armaría como detector y se exportaría.
+- **La publicación de YOLOE-26.** El paper oficial es el de YOLO26, de Ultralytics: Jocher et al. (2026),
+  [arXiv:2606.03748](https://arxiv.org/abs/2606.03748), §3.6 y suplementos S6 y S7. Trae la receta, los datos
+  (Objects365-v1, GQA y Flickr30k, con pseudo-etiquetas de un modelo maestro) y las cifras en LVIS, que son de la
+  configuración de detección. El preprint de Sapkota y Karkee ([arXiv:2602.00168](https://arxiv.org/abs/2602.00168))
+  es de terceros. El paper original de YOLOE (Wang et al., 2025, [arXiv:2503.07465](https://arxiv.org/abs/2503.07465))
+  cubre las variantes sobre YOLOv8 y YOLO11, no YOLOE-26.
+
 **Sobre MM-Grounding-DINO — familia ARCHIVADA (2026-08-19)**: son
 re-entrenamientos abiertos de la arquitectura Grounding DINO publicados por
 OpenMMLab (proyecto

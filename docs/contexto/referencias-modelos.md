@@ -83,6 +83,8 @@ Notas para el adaptador:
 - El adaptador debe aceptar tanto nombres remotos como rutas locales.
 - Si se usa una ruta local, debe apuntar a models/<checkpoint>.pt.
 - Aunque YOLOE produzca máscaras, el núcleo inicial puede usar solo bounding boxes.
+  (✎ 2026-12-08: así quedó. Las máscaras se calculan en cada cuadro y se descartan, y eso es el 38 % de las
+  operaciones. Ultralytics no publica YOLOE-26 sin segmentación; ver models/README.md.)
 - set_classes() debe ejecutarse una vez al cargar el modelo con los prompts activos.
 ```
 
