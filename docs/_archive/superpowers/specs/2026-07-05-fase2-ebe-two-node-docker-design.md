@@ -1,5 +1,7 @@
 # Fase 2 — EBE two-node containerizada — Diseño
 
+> **Es archivo: un diseño de julio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 - **Fecha:** 2026-07-05 · **Estado:** aprobado (brainstorming 2026-07-05), pendiente plan de implementación
 - **Repo:** `e-ovrt_media-plane` @ `feature/inference-service` (**sin merge a main**). No toca `e-ovrt_experimental-setup`.
 - **Depende de:** Fase 1 completa (servicio DBE single-host, Spec A) + plataforma DBE Docker con orquestación desde consola (smoke Task 10 pasado el 2026-07-05, commits pusheados).

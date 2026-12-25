@@ -2,8 +2,9 @@
 
 - **Fecha**: 2026-06-21
 - **Repo**: `e-ovrt_media-plane`
-- **Relacionado**: `topologias-despliegue-dbe-ebe.md`, `justificacion_fuentes_externas_plano_medios.md`,
-  `../superpowers/specs/2026-06-21-plano-medios-topologia-despliegue-andamiaje-design.md`
+- **Relacionado**: [topologías de despliegue](topologias-despliegue-dbe-ebe.md),
+  [fuentes externas](justificacion_fuentes_externas_plano_medios.md) y
+  [el diseño de la topología](../_archive/superpowers/specs/2026-06-21-plano-medios-topologia-despliegue-andamiaje-design.md)
 
 ## Pregunta
 
@@ -97,8 +98,8 @@ ampliamente cualquier beneficio a esta escala.
 ## 6. Recomendaciones de implementación derivadas
 
 - **Preferir OpenCV sobre PIL en el path de normalización** (decode/resize más rápido y liberación de
-  GIL confiable), especialmente de cara a la fuente `live` futura. El código actual usa PIL
-  (`load_image`); para DBE batch alcanza, pero conviene migrar la normalización a OpenCV.
+  GIL confiable). Ya es así: el cambio de tamaño se hace con OpenCV (`preprocessing/normalizer.py`) y
+  Pillow queda para abrir las imágenes sueltas (`load_image`).
 - **Pydantic v2** es adecuado; si el conteo de detecciones por frame fuera alto, usar
   `model_construct()` en el hot path para saltar validación.
 - **`orjson`** para los sinks JSONL si el volumen de escritura creciera.

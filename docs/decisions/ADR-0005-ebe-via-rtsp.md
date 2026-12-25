@@ -8,7 +8,7 @@
 
 ## Contexto
 
-El escenario EBE (Edge-Based Evaluation) requiere ingestar frames en tiempo real
+El escenario EBE (Environment-Based Evaluation) requiere ingestar frames en tiempo real
 desde una cámara IP o cámara de borde. Las alternativas consideradas eran:
 
 1. Implementar `LiveSource` como clase abstracta intermedia que RTSP y OAK-D

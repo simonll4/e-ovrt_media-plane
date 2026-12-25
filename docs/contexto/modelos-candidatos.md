@@ -1,3 +1,7 @@
+# Modelos candidatos
+
+> **Es archivo: la lista de modelos que se pensaba comparar, de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../README.md).
+
 ## Matriz experimental candidata de modelos
 
 El repositorio debe permitir comparar distintos modelos OVD bajo una misma estructura de corrida, sin acoplar el pipeline a un modelo específico.

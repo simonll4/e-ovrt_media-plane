@@ -2,7 +2,7 @@
 family: yoloe
 variant: yoloe-26x
 lineage: original
-description: "YOLOE xlarge segmentation (85.4M params). Techo de precisión local si entra en VRAM (Y-E5)."
+description: "YOLOE-26 extra large, pesos de segmentación (85,4 millones de parámetros). Perfil de contraste (IMG-03, ALR-15, ALR-16)."
 source: https://github.com/ultralytics/assets/releases/download/v8.4.0/yoloe-26x-seg.pt
 license: AGPL-3.0
 

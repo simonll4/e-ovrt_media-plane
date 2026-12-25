@@ -1,5 +1,7 @@
 # BENCH Gate — Topología two-node + JPEG (EBE)
 
+> **Es archivo: un informe de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../README.md).
+
 **Rama:** `feat/ebe-fuente-viva`  
 **Fecha:** 2026-06-24  
 **Contexto:** Validación funcional end-to-end de la topología EBE (dos nodos simulados en localhost)

@@ -63,7 +63,7 @@ class ImageFolderSource(BaseSource):
 
     def _create_visual_unit(self, image_path: Path, index: int) -> VisualUnit:
         """Crea un VisualUnit a partir de un archivo de imagen."""
-        # Leer dimensiones sin cargar toda la imagen en memoria
+        # Lee la imagen entera para saber su tamaño; si no se puede abrir, se la saltea.
         img = cv2.imread(str(image_path))
         if img is None:
             raise ValueError(f"No se pudo leer la imagen: {image_path}")

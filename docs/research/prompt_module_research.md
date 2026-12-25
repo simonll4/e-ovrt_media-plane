@@ -1,5 +1,8 @@
 # Investigación — Diseño de la capa de prompts OVD (E-OVRT-VDP)
 
+> **Es archivo: la investigación previa al diseño de los *prompts*, de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../README.md).
+> Las menciones a «docs/operacion», «doc N» o a una ADR sin enlace son del cuaderno interno del equipo, que no se publica.
+
 **Fecha:** 2026-06-26
 **Ámbito:** capa de prompts del `e-ovrt_media-plane` (GDINO / MM-GDINO + YOLOE).
 **Insumos:** `docs/contexto/investigacion-prompts.md` (informe de partida, ya anotado) y un

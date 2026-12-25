@@ -110,10 +110,10 @@ def run_evaluation(
     person_gt_records = evaluate_bench.load_person_gt(person_gt_path)
 
     if restrict_gt_to_detections:
-        # El GT del BENCH es un único COCO (val+test): evaluar un run de un solo
-        # split contra el GT completo deflacta AP/recall. Se restringe el GT a
-        # las imágenes que el run realmente procesó (keys de detections.jsonl,
-        # presentes aun con 0 detecciones).
+        # La referencia puede traer más imágenes que las que la corrida procesó (otra
+        # partición, otra fuente o una corrida cortada), y compararla entera baja el AP. Se
+        # deja solo las que tienen línea en detections.jsonl, aun con 0 detecciones. El
+        # recall de CR-01 no depende de esto: evaluate_cr01 ya aplica el mismo filtro.
         detected = set(detections_by_img)
         images_by_filename = {
             name: img for name, img in images_by_filename.items() if name in detected

@@ -30,11 +30,9 @@ class Detection(BaseModel):
 
     detection_id: str | None = None
 
-    # Aditivo (spec 40 §1, spec 42 §3): identidad de sujeto emitida por el tracker
-    # del media-plane. Única identidad válida entre frames; detection_id NO lo es
-    # (es un índice por frame). Hoy ningún productor lo emite: queda None y no se
-    # serializa (exclude_none), sin bump de media.detection.v1. El contrato espejo
-    # del control-plane ya lo consume como clave de estado bajo granularity=subject.
+    # Identidad de la persona entre cuadros. Este servicio la deja en None (y entonces no
+    # se escribe); la completa el plano de control cuando la corrida lo pide.
+    # detection_id no sirve para eso: numera las cajas de un cuadro.
     track_id: str | None = None
 
     label: str

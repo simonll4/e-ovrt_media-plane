@@ -1,5 +1,7 @@
 # Diseño — Capa de declaración y consumo de prompts del Media Plane
 
+> **Es archivo: un diseño de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 **Fecha:** 2026-06-25
 **Estado:** Implementado (2026-07-03)
 **Ámbito:** `e-ovrt_media-plane` — capa de prompts (declaración YAML, esquema, resolución y consumo por adaptador)

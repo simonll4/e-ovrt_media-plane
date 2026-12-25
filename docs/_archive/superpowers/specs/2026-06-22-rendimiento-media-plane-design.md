@@ -1,5 +1,7 @@
 # Diseño — Optimización de rendimiento del Media Plane (WS1 inferencia + WS2 transporte)
 
+> **Es archivo: un diseño de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 - **Fecha:** 2026-06-22
 - **Alcance de este ciclo:** rendimiento de inferencia (WS1) y de transporte de red (WS2).
 - **Fuera de alcance (ciclos propios):** robustez (estado de corrida, frescura granular), organización (limpieza de compatibilidad de esquemas, salidas configurables, tests de throughput), cierre del núcleo validable (video anotado, diagnósticos de postproceso).

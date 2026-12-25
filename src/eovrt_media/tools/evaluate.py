@@ -31,9 +31,9 @@ def evaluate(
             bench_coco=bench_coco,
             person_gt=person_gt,
             iou_threshold=iou_threshold,
-            # Igual que el servicio: sin esto, un run de un solo split se evalúa
-            # contra el person_gt de AMBOS splits y el recall CR-01 sale
-            # deflactado ~2x en silencio (docs/operacion/64 del repo docs).
+            # Igual que el servicio: solo las imágenes que la corrida procesó. Sin esto, una
+            # corrida parcial se compara con el banco entero y el AP sale mucho más bajo sin
+            # aviso. El recall de CR-01 no cambia: el evaluador ya cuenta solo esas imágenes.
             restrict_gt_to_detections=True,
         )
     except FileNotFoundError as error:

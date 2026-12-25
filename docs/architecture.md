@@ -1,93 +1,181 @@
-# Arquitectura del Plano de Medios
+# Arquitectura del plano de medios
 
-## Qué es el plano de medios
+## Qué es
 
-El plano de medios es el componente de E-OVRT-VDP responsable de la **percepción visual**. Su función es transformar fuentes visuales (imágenes, video) en **evidencia perceptiva normalizada**: detecciones con bounding boxes, labels y confianza.
+El plano de medios es el componente de E-OVRT-VDP que **mira**: toma imágenes, videos o una cámara y devuelve, cuadro por
+cuadro, qué objetos encontró un modelo, dónde están y con qué confianza. No decide si hay una infracción ni emite alertas.
+Eso lo hace el [plano de control](https://github.com/Pandulc/e-ovrt_control-plane), que lee lo que este servicio entrega.
 
-## Estado operativo
+## Cómo se ejecuta
 
-Desde la **Fase 1 (Spec A)** el plano de medios se expone como un **servicio de inferencia
-HTTP/WS** (FastAPI): carga el modelo una vez al startup (`EOVRT_MODEL_REF`), mantiene un único
-run activo y dispara el pipeline con `POST /api/runs`. El CLI `eovrt-media` fue eliminado (los
-utilitarios viven en `eovrt_media.tools.*`). El servicio **envuelve** el pipeline
-productor/consumidor descrito abajo, que no cambió.
+Es un **servicio HTTP y WebSocket** (FastAPI). Carga un modelo al arrancar (el que nombra `EOVRT_MODEL_REF`), mantiene una
+corrida activa por vez y la lanza con `POST /api/runs`. Las herramientas que no necesitan el servicio levantado se corren
+como módulos (`python -m eovrt_media.tools.<nombre>`).
 
-Las cuatro combinaciones escenario × topología están implementadas y validadas:
-DBE/EBE en un host (`memory`) y en dos nodos (`network`/ZeroMQ, hoy invocado en proceso;
-el empaquetado Docker de dos nodos se difiere a Fase 2). Dentro del alcance funcional actual
-del plano de medios, `fp16` forma parte del contrato de payload; la fuente `OAK-D` está
-implementada (ver [contexto/oak-d-integration.md](contexto/oak-d-integration.md)).
-Ver [implementation-status.md](implementation-status.md) para la matriz completa.
+Se puede usar de cuatro maneras, que combinan qué se mira y dónde corre:
 
-El servicio tiene un cliente externo real: la **webconsole**
-(`../e-ovrt_experimental-setup/webconsole/`) consume esta API HTTP/WS (`POST /api/runs`,
-WS `/api/runs/{id}/stream`) para disparar y observar corridas. El contrato completo
-(endpoints REST + eventos WS) vive en [usage.md](usage.md) y en el diseño
-[2026-07-01-media-plane-service-design.md](superpowers/specs/2026-07-01-media-plane-service-design.md).
+| | Un equipo | Dos equipos |
+|---|---|---|
+| **Archivos (DBE)** | carpeta de imágenes o video, con el modelo en la misma máquina | un equipo lee y prepara los cuadros; el otro, con GPU, detecta |
+| **En vivo (EBE)** | cámara IP (RTSP) u OAK-D | lo mismo, con la cámara conectada al primer equipo |
+
+En un equipo, las dos mitades del proceso se comunican por memoria; en dos, por la red, con ZeroMQ. El reparto en dos
+equipos con Docker está en [`infra/twonode/`](../infra/twonode/README.md). Qué está implementado, con qué límites, en
+[implementation-status.md](implementation-status.md).
+
+El cliente habitual es la consola web, que vive en
+[`e-ovrt_experimental-setup`](https://github.com/simonll4/e-ovrt_experimental-setup/tree/main/webconsole): lanza corridas
+con `POST /api/runs` y las sigue por el WebSocket `/api/runs/{id}/stream`. Los pedidos y las respuestas están en
+[usage.md](usage.md); el diseño original del servicio, en
+[2026-07-01-media-plane-service-design.md](_archive/superpowers/specs/2026-07-01-media-plane-service-design.md).
 
 ## Qué entra y qué sale
 
 ### Entrada
-- **Fuente visual**: carpeta de imágenes, video local (DBE), stream RTSP o cámara OAK-D
-  Pro PoE (EBE), declarada en el request como `ingest: {plugin, config}`.
-- **Run request** (`POST /api/runs`): fuente de ingesta, prompts y parámetros de corrida
-  (`run.stride`, `run.max_units`, outputs). El **modelo es fijo por instancia** (cargado al
-  startup), no viaja en el request.
-- **Prompts**: lista de entidades visuales a detectar (e.g., "person", "helmet"), embebidas
-  (`prompts.set_inline`) o por referencia al catálogo del repo de experimentos.
+
+- **Fuente**: carpeta de imágenes, video, cámara IP (RTSP) u OAK-D Pro PoE. Va en el pedido, como
+  `ingest: {plugin, config}`.
+- **Palabras que se buscan** (*prompts*): por ejemplo, «person», «helmet» y «vest». Van escritas dentro del pedido
+  (`prompts.set_inline`). En un archivo de corrida, que usan los dos equipos, también se las puede nombrar por referencia
+  (`prompts.ref`).
+- **Parámetros de la corrida**: cada cuántos cuadros se procesa uno (`run.stride`), cuántos como máximo (`run.max_units`) y
+  qué se guarda. **El modelo no va en el pedido**: es el que se cargó al arrancar.
 
 ### Salida
-- **`detections.jsonl`**: un evento por unidad visual procesada, con todas las detecciones normalizadas.
-- **`summary.json`**: resumen de la corrida (latencia, conteos, errores).
-- **`metrics.jsonl`**: métricas por unidad visual.
-- **`previews/`**: imágenes anotadas renderizadas desde el payload normalizado; cubren imágenes,
-  vídeo, RTSP y la ejecución en Nodo B sin acceso al archivo fuente.
-- **`effective_config.yaml`**: configuración efectiva utilizada.
-- **`run_provenance.json`**: identidad del dataset y fingerprint de la fuente.
-- **`run_manifest.json`**: versión de código y lista de artefactos generados.
 
-## Flujo del pipeline
+Una carpeta `runs/<run_id>/` con:
+
+- **`detections.jsonl`**: una línea por cuadro procesado, con todas sus detecciones. Es la fuente de verdad de la corrida.
+- **`metrics.jsonl`**: los tiempos de cada cuadro.
+- **`summary.json`**: el resumen de la corrida (tiempos, conteos, errores y cuadros descartados).
+- **`previews/`**: los cuadros con las cajas dibujadas.
+- **`effective_config.yaml`**: la configuración completa que se usó, con los valores por defecto ya resueltos.
+- **`run_provenance.json`** y **`run_manifest.json`**: la huella de la carpeta de imágenes, si la fuente es una carpeta; la lista
+  de archivos que dejó la corrida y, si no corre en Docker, con qué versión del código.
+
+Si la corrida lo pide, cada evento se publica además en un bus de mensajes, que es como lo recibe el plano de control en
+vivo.
+
+## Las etapas
 
 ```
-RunConfig YAML
+Pedido (POST /api/runs) o archivo de corrida
     ↓
-BaseSource (ImageFolderSource | VideoFileSource | RtspSource | OakDSource)
+Fuente (ImageFolderSource | VideoFileSource | RtspSource | OakDSource)
     ↓
-VisualUnit (+ pixel_data para fuentes vivas)
+VisualUnit: un cuadro y su identidad
     ↓
 Productor: RateGate → normalize_spatial → NormalizedUnit → TransportAdapter.offer()
                                                    │
-                  memory (un host) | network/ZeroMQ (dos nodos: REQ/REP datos + PUSH/PULL heartbeat)
+                  memory (un equipo) | network (dos equipos, ZeroMQ)
                                                    │
-Consumidor: TransportAdapter.request() → ModelAdapter.forward() → RawDetection
+Consumidor: TransportAdapter.request() → adaptador del modelo → RawDetection
     ↓
-DetectionNormalizer (reproyección con ResizeTransform) → Detection
+DetectionNormalizer: filtra y lleva las cajas al tamaño original → Detection
     ↓
-Sinks: detections.jsonl, metrics.jsonl, summary.json, provenance y errores
+Archivos de la corrida y, si se pidió, el bus
 ```
 
-## Por qué DBE primero
+El productor lee y prepara; el consumidor detecta y guarda. Van en hilos distintos (o en equipos distintos) para que una
+cámara no tenga que esperar al modelo. Los objetos que pasan de una etapa a otra están en [contracts.md](contracts.md).
 
-El escenario **Dataset-Based Evaluation (DBE)** usa archivos locales. Esto permite:
-- Eliminar ruido de red, cámaras y streaming.
-- Obtener resultados reproducibles.
-- Comparar modelos sobre los mismos datos.
-- Iterar rápido sobre prompts y thresholds.
+## Las piezas del código
 
-## Por qué adaptadores de modelo
+Un pedido entra por `service/routers/runs.py`; `RunManager` arma la configuración y lanza `execute_run`, en
+`runtime/pipeline.py`. Ahí cada cuadro recorre siempre el mismo camino, venga de una carpeta, de un video o de una cámara:
 
-Cada modelo OVD (Grounding DINO, YOLOE, etc.) tiene su propia API. Los adaptadores:
-- Implementan una interfaz común (`BaseDetectorAdapter`).
-- Declaran `ModelInputSpec` y reciben `NormalizedUnit` mediante `forward()`.
-- Aíslan las dependencias de cada framework.
-- Permiten intercambiar modelos desde configuración YAML.
+```text
+ImageFolderSource · VideoFileSource · RtspSource · OakDSource   leen un cuadro: VisualUnit, con la hora de lectura
+  → RateGate                 deja pasar uno de cada N, si se pidió stride
+  → normalize_spatial        lo lleva al tamaño del modelo: NormalizedUnit
+  → MemoryTransportAdapter   la cola entre el hilo que lee y el que detecta
+  → adaptador del modelo     forward() detecta: una lista de RawDetection
+  → DetectionNormalizer      filtra y vuelve al tamaño original: Detection
+  → DetectionEvent · MetricSample
+  → RunArtifactWriter        los escribe; después salen por el WebSocket y, si se pidió, por el bus
+  → RunSummary               cierra la corrida
+```
 
-## Qué queda fuera de este repo
+La primera mitad es `run_producer_loop` y la segunda, `run_consumer_loop`. En dos equipos, `runtime/two_node.py` pone una mitad en
+cada uno y la cola es `NetworkTransportAdapter`. El modelo aparece en una sola pieza, el adaptador: por eso se puede cambiar sin
+tocar las demás.
 
-- **Plano de control**: patrones de riesgo (CR-01, CR-02), alertas, persistencia de episodios, motor de estados.
-- **UI / Dashboard**.
-- **MOT formal / tracking multi-objeto**.
-- **Fine-tuning / entrenamiento** (los checkpoints finetuneados se entrenan fuera de este repo; acá solo se catalogan como pesos en `models/<familia>/finetuned/` con su entrada en `configs/models/`).
-- **Zonas o reglas espaciales**.
+Cada corrida deja con qué responder:
 
-Estos componentes se implementarán en repositorios o módulos separados que consumirán la evidencia perceptiva normalizada generada por el plano de medios.
+| Si querés medir… | Mirá |
+|---|---|
+| Cuánto pasa desde que se lee un cuadro hasta que hay resultado (G2A) | `g2a_ms` en `metrics.jsonl` y el bloque `g2a` de `summary.json` |
+| Cuánto tarda el cuadro en llegar desde la cámara | `capture_to_host_ms` en `metrics.jsonl`, solo con la OAK-D |
+| Qué etapa tarda | `timing` en cada línea de `detections.jsonl` |
+| Cuántos cuadros por segundo procesa en vivo | `capture_wallclock_ms` de la primera y la última línea de `metrics.jsonl`; `fps_effective` no sirve para eso ([por qué](contracts.md#los-campos-que-conviene-conocer)) |
+| Cuántos cuadros se descartaron por no llegar a procesarlos | `units_dropped` en `summary.json` y, uno por uno, `dropped_units.jsonl`; solo en un equipo |
+| Cuánta memoria de GPU usó | `gpu_memory_peak_mb` en `summary.json`: el máximo que PyTorch ocupó con sus datos |
+| Qué tan bien detecta | `eval_perception.json`, después de [evaluar la corrida](usage.md#evaluar-contra-un-banco-de-imágenes) |
+| Qué falló | `errors.jsonl`, y `error` en `summary.json`. Una imagen que no se pudo abrir, solo en el registro del servicio |
+| Con qué valores corrió | `effective_config.yaml` |
+
+| En `src/eovrt_media/` | Qué hace |
+|---|---|
+| `service/` | La API HTTP, los WebSocket, la vista previa y el borrado de corridas viejas |
+| `config/` | El esquema de una corrida, los catálogos y las palabras (`PromptPlan`) |
+| `contracts/` | Los objetos que pasan de una pieza a otra |
+| `sources/` | Las cuatro fuentes |
+| `preprocessing/` · `postprocessing/` | Llevar el cuadro al tamaño del modelo · filtrar las cajas y volver al original |
+| `models/` | Un adaptador por familia de modelos |
+| `transport/` | La cola en memoria, la red entre dos equipos y el bus |
+| `runtime/` | El recorrido completo, en uno o en dos equipos |
+| `sinks/` | Los archivos de la corrida |
+| `metrics/` | Los tiempos, el G2A y la memoria de GPU |
+| `evaluation/` · `tools/` · `debugging/` | Comparar con la referencia · los comandos de terminal · diagnóstico de corridas |
+
+## Por qué se empezó por los archivos
+
+El escenario sobre archivos (DBE, *Dataset-Based Evaluation*) deja afuera el ruido de la red y de las cámaras. Permite
+repetir una corrida y obtener lo mismo, comparar modelos sobre el mismo material y probar palabras y umbrales rápido. Está
+en [ADR-0002](decisions/ADR-0002-dbe-first.md).
+
+## Por qué hay adaptadores
+
+Cada familia de modelos tiene su propia manera de cargarse y de recibir las palabras. El adaptador esconde esa diferencia:
+
+- todos implementan la misma interfaz (`BaseDetectorAdapter`);
+- cada uno declara qué entrada necesita (`ModelInputSpec`) y recibe los cuadros ya preparados;
+- cambiar de modelo es cambiar un archivo de configuración, no el código.
+
+Está en [ADR-0003](decisions/ADR-0003-model-adapters.md).
+
+### Agregar un modelo
+
+**Otra variante de una familia que ya está**, o los mismos modelos con pesos ajustados: un archivo nuevo en
+`configs/models/<familia>/`, con dónde están los pesos y sus umbrales. No se toca el código.
+
+**Una familia nueva:**
+
+1. Escribir su adaptador en `src/eovrt_media/models/`, a partir de `BaseDetectorAdapter`. Son cuatro partes: `load` carga los
+   pesos, `input_spec` dice qué tamaño de imagen necesita, y `forward` y `predict` detectan, una sobre los cuadros de una corrida y
+   la otra sobre una imagen suelta. Las dos devuelven lo mismo: por cada objeto, su clase, su confianza y su caja (`RawDetection`).
+   - Las cajas de `forward` van en píxeles de la imagen que recibió, con las franjas incluidas: `DetectionNormalizer` las lleva al
+     cuadro original.
+   - Las palabras llegan en un `PromptPlan`. De la palabra que originó cada caja se copian `canonical` a `label` y `prompt_id` a
+     `prompt_id`. `PROMPT_BACKEND` dice qué entrada de `phrasings` lee esa familia; sin definirla, `default`.
+   - Los pesos se cargan en `load`, no al construir el adaptador: en dos equipos, el primero lo construye sin PyTorch.
+2. Darle un nombre en `create_adapter`, en `src/eovrt_media/models/__init__.py`.
+3. Sumar su archivo en `configs/models/`, con ese nombre en `adapter`. Si necesita un parámetro que los otros no tienen, se agrega
+   a `ModelSection`, en `src/eovrt_media/config/schemas.py`, y se le pasa al adaptador en `create_adapter`: si no, no le llega.
+4. Arrancarlo: `EOVRT_MODEL_REF=<familia>/<nombre del archivo> make serve`.
+
+Lo que sigue no cambia: las reglas, el seguimiento de personas, los avisos y la evaluación reciben el mismo
+[evento](contracts.md#el-evento), venga del modelo que venga. `mock_detector.py` es el adaptador más corto y sirve de
+ejemplo.
+
+## Qué queda fuera de este repositorio
+
+- **Las condiciones de riesgo, las alertas, la persistencia en el tiempo y la identidad de cada persona entre cuadros**:
+  [`e-ovrt_control-plane`](https://github.com/Pandulc/e-ovrt_control-plane).
+- **El aviso de cada alerta por MQTT**:
+  [`e-ovrt_alert-distribution`](https://github.com/simonll4/e-ovrt_alert-distribution).
+- **La consola web, los experimentos y los resultados**:
+  [`e-ovrt_experimental-setup`](https://github.com/simonll4/e-ovrt_experimental-setup).
+- **El ajuste fino de modelos**: se hace fuera; acá solo se catalogan los pesos que resultan, en
+  `models/<familia>/finetuned/`, con su archivo en `configs/models/`.
+- **Las métricas de seguimiento de objetos (MOT) y las reglas sobre zonas de la obra**: la plataforma no las implementa.

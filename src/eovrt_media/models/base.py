@@ -23,10 +23,14 @@ class ModelInputSpec:
     """(H, W) objetivo para el Normalizer."""
 
     resize_mode: str = "letterbox"
-    """Estrategia de redimensionado: "letterbox" | "bilinear"."""
+    """"letterbox" conserva la proporción y rellena con negro; cualquier otro valor estira la imagen.
+
+    Los dos interpolan bilineal, sin filtro previo.
+    """
 
     channel_order: str = "rgb"
-    """Orden de canales esperado por el modelo."""
+    """Informativo: hoy no se lee. La entrada va en RGB; un modelo que espere BGR la convierte en su
+    adaptador."""
 
     mean: tuple[float, float, float] = (0.485, 0.456, 0.406)
     """Media de normalización por canal (RGB)."""
@@ -35,7 +39,7 @@ class ModelInputSpec:
     """Desviación estándar de normalización por canal (RGB)."""
 
     dtype: str = "float32"
-    """Tipo de dato del tensor de entrada."""
+    """Informativo: hoy no se lee. El tensor siempre sale en float32."""
 
 
 class BaseDetectorAdapter(ABC):

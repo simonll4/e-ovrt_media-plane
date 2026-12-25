@@ -1,5 +1,8 @@
 # Media-Plane como Servicio de Inferencia — Diseño (Spec A)
 
+> **Es archivo: un diseño de julio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+> Las menciones a «docs/operacion», «doc N» o a una ADR sin enlace son del cuaderno interno del equipo, que no se publica.
+
 - **Fecha:** 2026-07-01 · **Revisión:** 2026-07-02 (cerrado tras auditoría de código:
   contrato canónico del run request, lifecycle stop/shutdown, operación del servicio)
 - **Estado:** aprobado para escribir plan de implementación

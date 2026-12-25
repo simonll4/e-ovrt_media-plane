@@ -2,7 +2,7 @@
 family: grounding-dino
 variant: gdino-base
 lineage: original
-description: "Grounding DINO base (888 MB). Mejor detección EPP (helmet + vest) a costo de 5-7x latencia vs YOLOE (G-E2)."
+description: "Grounding DINO base con la imagen llevada a 800 px. La variante de los resultados finales es gdino-base-560."
 source: https://huggingface.co/IDEA-Research/grounding-dino-base
 license: Apache-2.0
 

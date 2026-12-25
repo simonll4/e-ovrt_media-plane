@@ -1,5 +1,8 @@
 # Diseño: EBE completo — fuente viva (RTSP) y topología de dos nodos
 
+> **Es archivo: un diseño de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+> Las menciones a «docs/operacion», «doc N» o a una ADR sin enlace son del cuaderno interno del equipo, que no se publica.
+
 > **Estado**: diseño aprobado, pendiente de implementación.
 > **Fecha**: 2026-06-21
 > **Alcance**: completar el Escenario B (EBE) del plano de medios, dejándolo

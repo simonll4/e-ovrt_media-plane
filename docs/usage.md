@@ -1,328 +1,417 @@
-# Uso del Plano de Medios
+# Cómo usar el plano de medios
 
-> **Nota (Fase 1):** el media-plane ya **no es un CLI**. El comando `eovrt-media`
-> fue eliminado (Task 17); el pipeline se dispara como un **servicio HTTP/WS** que
-> mantiene un único run activo. Los utilitarios ex-subcomandos ahora se invocan
-> como módulos (`python -m eovrt_media.tools.*`).
+De la instalación a la lectura de los resultados, paso a paso. El recorrido mínimo, sin GPU y con el modelo simulado, está en
+el [README](../README.md#probarlo); acá está todo lo demás. Los comandos se corren desde la raíz del repositorio, porque
+varias rutas son relativas a esa carpeta.
 
-## Instalación
+[Instalar](#instalar) · [Descargar los modelos](#descargar-los-modelos) · [Imágenes y videos](#imágenes-y-videos) ·
+[Levantar el servicio](#levantar-el-servicio) · [Disparar una corrida](#disparar-una-corrida) ·
+[Seguirla, detenerla y borrarla](#seguirla-detenerla-y-borrarla) · [Leer los resultados](#leer-los-resultados) ·
+[Vista previa de una cámara](#vista-previa-de-una-cámara) · [Publicar en el bus](#publicar-en-el-bus) ·
+[Evaluar contra un banco de imágenes](#evaluar-contra-un-banco-de-imágenes) ·
+[Repartirlo en dos equipos](#repartirlo-en-dos-equipos) · [Ajustes de rendimiento](#ajustes-de-rendimiento) ·
+[Otras herramientas](#otras-herramientas) · [Pruebas](#pruebas) · [Si algo no anda](#si-algo-no-anda)
+
+## Instalar
+
+Hace falta Python 3.11 o 3.12; si tu equipo tiene otra, `uv venv --python 3.12 --seed .venv` ([`uv`](https://docs.astral.sh/uv/)) crea el entorno con la que hace falta. Las dependencias están en grupos, que se piden entre corchetes:
+
+| Grupo | Qué agrega | Cuándo hace falta |
+|---|---|---|
+| `gpu` | PyTorch, Transformers, Ultralytics y las herramientas de descarga | Para usar un modelo real. PyTorch hace falta siempre, también con el modelo simulado |
+| `edge` | DepthAI, la biblioteca de la OAK-D | Para usar esa cámara |
+| `dev` | pytest, ruff y otras herramientas de desarrollo | Para correr las pruebas y revisar el código |
 
 ```bash
-# Clonar repositorio
-git clone <url> eovrt-media-plane
-cd eovrt-media-plane
-
-# Crear entorno virtual
-python3.12 -m venv .venv
-source .venv/bin/activate
-
-# Instalar
-pip install --upgrade pip setuptools wheel
-pip install -e ".[dev]"
+python3 -m venv .venv && source .venv/bin/activate
+pip install -c constraints.txt -e ".[gpu,edge,dev]"
 ```
 
-O usar el script de bootstrap:
+- `constraints.txt` fija las versiones con las que se construye la imagen de Docker del servicio. Sin `-c constraints.txt`, `pip` instala
+  las más nuevas, y las detecciones pueden cambiar.
+- Para probar sin GPU, la instalación liviana del [README](../README.md#probarlo) usa el PyTorch para CPU.
+- `make install` y `./scripts/bootstrap.sh` instalan solo el grupo `dev`, sin versiones fijas. Después falta PyTorch.
+- En Linux sin escritorio, OpenCV necesita además los paquetes `libgl1` y `libglib2.0-0`.
 
-```bash
-./scripts/bootstrap.sh
-```
-
-## Descarga de modelos
+## Descargar los modelos
 
 ```bash
 make download-models
 ```
 
-Esto descarga la matriz de pesos originales vigente:
-1. **Grounding DINO tiny y base** desde Hugging Face → `models/grounding-dino/original/`
-2. **YOLOE-26 s/m/l/x** desde Ultralytics release assets → `models/yoloe/original/`
+Necesita el grupo `gpu` y unos 4 GB de disco. Baja siempre las mismas versiones:
 
-La familia **MM-Grounding-DINO** fue archivada el 2026-08-19 (catálogos en
-`configs/_archive/mm-grounding-dino/`) y el script ya no descarga sus pesos.
-El text-encoder de YOLOE (`models/yoloe/original/mobileclip2_b.ts`) no se descarga
-con el script: ultralytics lo baja solo en la primera corrida con prompts de texto,
-y el compose lo monta como cache (ver `infra/README.md`).
+- Grounding DINO tiny y base, desde Hugging Face, a `models/grounding-dino/original/`.
+- YOLOE-26 en sus cuatro tamaños y dos archivos auxiliares, desde Ultralytics, a `models/yoloe/original/`.
 
-La fuente oficial y licencia de cada checkpoint están documentadas en la tabla
-de `models/README.md` y en el campo `source` de cada entrada de `configs/models/`.
+YOLOE pide dos cosas más:
 
-Los pesos se organizan por familia y linaje (`original/` vs `finetuned/<tag>/`);
-cada peso tiene su entrada en el catálogo `configs/models/` (ver `models/README.md`).
+```bash
+# El paquete CLIP de Ultralytics. Si falta, la biblioteca intenta instalarlo sola la primera vez.
+pip install -c constraints.txt "https://github.com/ultralytics/CLIP/archive/7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40.zip"
 
-## Dónde poner imágenes y videos
+# El codificador de las palabras, en la carpeta desde la que se arranca el servicio, para no descargarlo de nuevo.
+cp models/yoloe/original/mobileclip2_b.ts .
+```
 
-Colocar imágenes de prueba en `data/samples/images/` (`.jpg`, `.jpeg`, `.png`) y videos en `data/samples/videos/`. Ver los README de cada carpeta para las recomendaciones de curado del mini-dataset.
+Los pesos de los dos YOLOE-26s ajustados por el proyecto no se descargan con este comando. El origen, la versión y la licencia
+de cada modelo están en [models/README.md](../models/README.md).
 
-Para datasets pesados, usar `data/raw/` o `data/datasets/` (ignorados por Git).
+## Imágenes y videos
+
+- Las imágenes propias van en `data/samples/images/` y los videos en `data/samples/videos/`.
+- Los conjuntos grandes van en `data/raw/` o `data/datasets/`.
+- También se puede usar cualquier otra ruta del equipo.
+
+Git no versiona ninguno de esos archivos. Los conjuntos que se piden por su nombre están en `configs/datasets/` y apuntan a
+[e-ovrt_datasets](https://github.com/Pandulc/e-ovrt_datasets), que tiene que estar clonado al lado de este repositorio y con
+las imágenes descargadas.
 
 ## Levantar el servicio
 
-El **modelo se carga una sola vez al startup** (no por run) a partir de la variable
-`EOVRT_MODEL_REF` (una `ref` del catálogo `configs/models/`, o `mock` para validar el
-pipeline sin pesos reales). **Correr siempre desde la raíz del media-plane** (los
-catálogos de datasets usan rutas `../e-ovrt_datasets` relativas al CWD).
-
 ```bash
-# Arranca uvicorn --factory sobre eovrt_media.service.app:create_app en :8080
-EOVRT_MODEL_REF=mock make serve
-
-# Smoke: verifica /healthz + /readyz
-make smoke
+EOVRT_MODEL_REF=grounding-dino/gdino-tiny-560 make serve     # queda escuchando en el puerto 8080
+make smoke                                                   # en otra terminal; termina en OK
 ```
 
-Endpoints de salud y metadata:
+El modelo se elige al arrancar, con un nombre de `configs/models/`, y se carga una sola vez. Para cambiarlo hay que
+reiniciar el servicio. `mock` es el modelo simulado, que no necesita pesos.
 
-```bash
-curl -s http://localhost:8080/healthz          # liveness
-curl -s http://localhost:8080/readyz           # readiness (modelo cargado)
-curl -s http://localhost:8080/api/model        # ref/adaptador/device del modelo cargado
-```
+| Ruta | Qué responde |
+|---|---|
+| `GET /healthz` | Que el proceso está vivo |
+| `GET /readyz` | 200 si el modelo está cargado; 503, con el motivo, si la carga falló |
+| `GET /api/model` | Qué modelo está cargado, en qué dispositivo y con qué umbrales. Cuáles actúan en cada familia está en [configs/README.md](../configs/README.md) |
+| `GET /docs` | Todas las rutas, para probarlas desde el navegador |
 
-Variables de entorno relevantes: `EOVRT_MODEL_REF` (obligatoria), `EOVRT_RUNS_DIR`
-(directorio de artefactos, default `runs/`), `EOVRT_MEDIA_CATALOG_ROOT`, `EOVRT_DATASETS_ROOT`,
-`EOVRT_MODEL_DEVICE` (pisa el `device` del catálogo; ej. `cuda`/`cpu`),
-`EOVRT_EVAL_IOU_THRESHOLD` (umbral IoU de la evaluación BENCH, default `0.5`).
+**El servicio no pide usuario ni clave y escucha en todas las interfaces del equipo.** Conviene usarlo solo en una red de
+confianza.
 
-El `device` de cada catálogo de modelo es **`auto`** por defecto (excepto `mock`, que
-es `cpu` para tests deterministas): resuelve a `cuda` si hay GPU disponible y a `cpu` si
-no, sin pedir configuración. `EOVRT_MODEL_DEVICE` lo fuerza explícitamente. El device
-efectivamente resuelto es el que reportan `/api/model` y el `summary.json` de cada run.
+Se configura con variables de entorno. El servicio no lee el archivo `.env` por su cuenta: lo usa Docker Compose, salvo para el
+modelo y los topes de borrado ([cómo se eligen con Docker](../infra/README.md#build--run)).
+
+| Variable | Para qué | Si no se define |
+|---|---|---|
+| `EOVRT_MODEL_REF` | Qué modelo cargar | No arranca. `make serve` pone `mock` |
+| `EOVRT_MODEL_DEVICE` | Forzar `cuda` o `cpu` | Usa la GPU si hay una y, si no, la CPU |
+| `EOVRT_RUNS_DIR` | Dónde guardar las corridas | `runs/` |
+| `EOVRT_DATASETS_ROOT` | Dónde está `e-ovrt_datasets` | `../e-ovrt_datasets` |
+| `EOVRT_MEDIA_CATALOG_ROOT` | Otra carpeta de catálogos, con `models/` y `datasets/` adentro | `configs/` |
+| `EOVRT_WATCHDOG_SECONDS` | Cuántos segundos sin avance se toleran antes de cortar una corrida trabada | 120 |
+| `EOVRT_RUNS_MAX_AGE_DAYS`, `EOVRT_RUNS_MAX_TOTAL_GB` | Borrar solas las corridas más viejas, por días o por tamaño total | No borra nada. Con el Compose de [infra/](../infra/README.md), 30 días o 20 GB |
+| `EOVRT_SHUTDOWN_GRACE_SECONDS` | Cuánto esperar, al apagar, a que cierre la corrida activa | 20 |
+| `EOVRT_EVAL_IOU_THRESHOLD` | Superposición mínima (IoU) para dar por buena una caja al evaluar | 0.5 |
 
 ## Disparar una corrida
 
-El **modelo nunca viaja en el request**: es el que la instancia cargó al startup. El
-body declara la **fuente de ingesta** (`ingest`) y los **prompts** (`prompts`). Los
-plugins de ingesta disponibles se consultan en el catálogo:
+Una corrida recorre una fuente con un conjunto de palabras y guarda lo que encuentra. Se pide con `POST /api/runs`. Este
+ejemplo procesa uno de cada cinco cuadros de un video propio, guardado como `data/samples/videos/obra.mp4`:
 
 ```bash
-curl -s http://localhost:8080/api/catalog/ingest-plugins   # image_folder, video_file, rtsp, oak_d
-curl -s http://localhost:8080/api/catalog/datasets          # datasets referenciables por 'dataset'
+curl -X POST http://localhost:8080/api/runs -H "Content-Type: application/json" -d '{
+  "ingest": {"plugin": "video_file", "config": {"path": "data/samples/videos/obra.mp4", "source_id": "obra"}},
+  "prompts": {"set_inline": {"id": "demo", "classes": [
+    {"id": "person", "phrasings": {"default": ["person"]}},
+    {"id": "helmet", "phrasings": {"default": ["helmet"]}},
+    {"id": "vest", "phrasings": {"default": ["vest"]}}
+  ]}},
+  "run": {"stride": 5, "save_annotated_video": true}
+}'
 ```
 
-Ejemplo mínimo — carpeta de imágenes + prompts inline:
+| Parte del pedido | Qué lleva |
+|---|---|
+| `ingest` | De dónde salen los cuadros: `plugin` y su `config` |
+| `prompts` | Qué buscar: `set_inline`, el conjunto de palabras, y `active_ids`, para usar solo algunas |
+| `run` | Opcional: `stride`, `max_units`, `save_previews`, `save_annotated_video` y `name` |
+| `bus` | Opcional: ver [Publicar en el bus](#publicar-en-el-bus) |
+| `experiment_id` | Opcional: una etiqueta propia, que queda en el resumen |
+
+### La fuente
+
+`GET /api/catalog/ingest-plugins` dice qué fuentes están disponibles y `GET /api/catalog/datasets`, qué conjuntos.
+
+| Fuente | `plugin` | En `config` |
+|---|---|---|
+| Carpeta de imágenes, sin subcarpetas | `image_folder` | `path`, o `dataset` con un nombre de `configs/datasets/`; `extensions` |
+| Archivo de video | `video_file` | `path` |
+| Cámara IP | `rtsp` | `url`; `reconnect_retries`, `reconnect_delay_ms`, `warmup_frames` |
+| OAK-D | `oak_d` | `url`, con la IP de la cámara; `resolution`, `fps`, `orientation`, `warmup_frames` y otros: [cómo se conecta y se configura](contexto/oak-d-integration.md) |
+
+- `source_id` sirve para todas: es el nombre con que la fuente aparece en cada detección.
+- `warmup_frames` descarta los primeros cuadros, mientras la cámara acomoda la exposición y el foco.
+- **Con una cámara IP hay que poner siempre `source_id`.** Sin él, el nombre es lo que sigue a la última barra de la URL. Si ahí
+  está la clave (`…/user=…_password=…`, `…?password=…`, o `rtsp://usuario:clave@equipo` sin nada después), queda escrita en cada
+  línea de `detections.jsonl` y de `metrics.jsonl` y en cada mensaje del bus, y de ahí pasa a los otros servicios.
+- **La clave conviene escribirla antes de la arroba**, `rtsp://usuario:clave@equipo/ruta`: es la única forma que el servicio tapa en
+  `effective_config.yaml` y en los errores. Si la cámara la lleva en la ruta o después de un `?`, queda escrita en
+  `effective_config.yaml` y, si la conexión falla, en `errors.jsonl`, aunque haya `source_id`: esas carpetas no se comparten sin
+  revisarlas. En dos equipos, la URL completa viaja sin cifrar de uno al otro.
+
+### Las palabras
+
+Cada clase tiene un `id`, que es el nombre con que salen las detecciones, y sus `phrasings`, las frases que recibe el modelo,
+en inglés. Una clase puede tener varias, y cada familia de modelos puede llevar las suyas:
+
+```json
+{"id": "helmet", "phrasings": {"default": ["helmet"], "gdino": ["helmet", "hard hat"]}}
+```
+
+`default` vale para cualquier modelo; `gdino` y `yoloe` la reemplazan en esa familia. Una frase no se puede repetir en el
+conjunto. Los que usó el proyecto están en
+[e-ovrt_experimental-setup](https://github.com/simonll4/e-ovrt_experimental-setup/tree/main/prompts).
+
+### Cuántos cuadros
+
+- `stride: 5` procesa uno de cada cinco cuadros. Vale solo para carpetas y videos; con una cámara se rechaza.
+- `max_units` es el tope de cuadros que se leen, antes de aplicar `stride`. Con `stride: 25` y `max_units: 100` se procesan
+  cuatro.
+- Con una cámara y sin `max_units`, la corrida sigue hasta que se la detiene o se agotan los intentos de reconexión.
+
+### Qué responde
+
+| Código | Qué pasó |
+|---|---|
+| 201 | La corrida empezó; devuelve su `run_id` |
+| 409 | Ya hay una corrida o una vista previa abierta |
+| 422 | El pedido está mal: un campo que no existe, un conjunto que no está en el catálogo o un `model`, que no se puede pedir |
+| 503 | El modelo no está cargado |
+
+Un 201 no asegura que termine bien. Si la carpeta no existe, si una frase está repetida o si la cámara no responde, la
+corrida queda en `failed`, con el motivo en `summary.json`.
+
+## Seguirla, detenerla y borrarla
 
 ```bash
-curl -X POST http://localhost:8080/api/runs \
-  -H "Content-Type: application/json" \
-  -d '{
-        "ingest": {"plugin": "image_folder", "config": {"path": "/ruta/a/imagenes"}},
-        "prompts": {
-          "set_inline": {
-            "id": "demo",
-            "classes": [{"id": "person", "phrasings": {"default": ["person"]}}]
-          },
-          "active_ids": ["person"]
-        },
-        "run": {"stride": 1, "max_units": 200, "save_previews": true}
-      }'
-# -> 201 {"run_id": "run_..."}
+curl -s http://localhost:8080/api/runs                          # todas, la activa primero
+curl -s http://localhost:8080/api/runs/<run_id>                 # una, con su resumen si ya terminó
+curl -X POST http://localhost:8080/api/runs/<run_id>/stop       # detener la activa
+curl -X DELETE http://localhost:8080/api/runs/<run_id>          # borrar una terminada
 ```
 
-Notas:
-- `ingest.plugin` puede ser `image_folder`, `video_file`, `rtsp` (vivo) o `oak_d`
-  (vivo, OAK-D Pro PoE; requiere el SDK DepthAI —`pip install -e ".[edge]"`— y la
-  cámara en la LAN con IP fija; ver `docs/contexto/oak-d-integration.md`).
-- Para usar un dataset del catálogo, pasar `config.dataset: <nombre>` en vez de `path`.
-- Incluir una sección `model` en el body es un error (**422**): el modelo es fijo por instancia.
-- Solo puede haber **un run activo**: un segundo `POST /api/runs` mientras hay uno en curso responde **409**.
-- Para RTSP con credenciales inline (`rtsp://user:pass@host`), las URLs se **redactan**
-  en logs y artefactos (`errors.jsonl`, `effective_config.yaml`) antes de persistirse.
+| Estado | Qué significa |
+|---|---|
+| `running` | Está en curso |
+| `succeeded` | Terminó sola: se acabó la fuente o llegó a `max_units`. También si la fuente se cortó después del primer cuadro: ver abajo |
+| `stopped` | La detuvo un pedido, o el apagado del servicio |
+| `failed` | Un error, ningún cuadro procesado o demasiado tiempo sin avance. En [dos equipos](../infra/twonode/README.md#fallas-comportamiento-esperado), una corrida sin cuadros puede decir `succeeded` |
+| `interrupted` | El proceso se cortó antes de cerrarla; se marca al volver a arrancar |
 
-### Consultar, transmitir y detener
+**Un `succeeded` no asegura que se haya leído todo.** Si una cámara se pierde y se agotan los intentos de reconexión, la corrida
+cierra con lo que alcanzó a procesar y el motivo queda en `errors.jsonl`, con `stage: source`. Si una cámara IP vuelve a conectar
+pero no entrega cuadros, cierra sin dejar ningún error. Un video dañado que termina antes y una imagen que no se puede abrir solo
+quedan en el registro del servicio. Para estar seguro, comparar `units_processed` con los cuadros que se esperaban.
+
+Para seguirla en vivo está el WebSocket `ws://localhost:8080/api/runs/<run_id>/stream`. Cada mensaje es un JSON con su `type`:
+
+| `type` | Qué trae |
+|---|---|
+| `detection` | `unit_id` y `count`: cuántos objetos hubo en ese cuadro. Las cajas no viajan por acá: están en `/api/runs/<run_id>/detections` y en el bus |
+| `metric` | `unit_id`, `fps`, `latency_total_ms`, `detections_count` y `gpu_memory_mb`. Si se acumulan varios, llega solo el último |
+| `error` | `unit_id`, `stage` y `message` |
+| `state` | `status` y, a veces, `error`. Es el aviso de cierre y puede llegar dos veces |
+
+Si la corrida ya terminó, llega solo el `state`. El código de cierre es 4404 si la corrida no existe y 4503 si no hay un modelo
+cargado.
+
+## Leer los resultados
+
+Cada corrida deja una carpeta en `runs/<run_id>/`:
+
+| Archivo | Qué tiene |
+|---|---|
+| `summary.json` | El resumen: estado, cuadros procesados, detecciones por clase, tiempos y configuración principal |
+| `detections.jsonl` | Una línea por cuadro procesado, con sus detecciones; también si no hubo ninguna |
+| `metrics.jsonl` | Una línea por cuadro, con lo que tardó cada etapa y la memoria de GPU |
+| `errors.jsonl` | Los errores que no frenaron la corrida; vacío si no hubo |
+| `dropped_units.jsonl` | Los cuadros leídos y no procesados, con el motivo; aparece solo si hubo alguno. No incluye lo que se pierde antes de llegar al servicio, en la cámara o en la red |
+| `effective_config.yaml` | La configuración completa con la que corrió |
+| `run_provenance.json` | Una huella de la carpeta de imágenes y, si se la pidió por nombre (`dataset`), de qué conjunto es. Con un video o una cámara queda vacío: la fuente está en `effective_config.yaml` |
+| `run_manifest.json` | Las fechas, la lista de archivos y la versión del código, si el servicio corre desde un clon de git; en Docker queda vacía |
+| `previews/` | Cada cuadro con las cajas dibujadas, a partir de la imagen que recibió el modelo y sin las franjas negras. Si el disco no da abasto puede faltar alguna; las detecciones no se pierden. `save_previews: false` lo apaga: conviene en corridas largas |
+| `annotated.mp4` | El video con las cajas, si se pidió `save_annotated_video: true` |
+| `eval_perception.json` | La comparación con la referencia, si la corrida se evaluó |
+
+Qué significa cada campo está en [contracts.md](contracts.md). Los mismos archivos se leen por HTTP:
 
 ```bash
-# Estado/resumen de la corrida
-curl -s http://localhost:8080/api/runs/<run_id>
-
-# Listado (activo + historial en EOVRT_RUNS_DIR)
-curl -s http://localhost:8080/api/runs
-
-# Detener el run activo
-curl -X POST http://localhost:8080/api/runs/<run_id>/stop    # 202
-
-# Borrar un run terminado (409 si sigue activo)
-curl -X DELETE http://localhost:8080/api/runs/<run_id>       # 204
+curl -s "http://localhost:8080/api/runs/<run_id>/detections?page=1&page_size=100"    # por páginas, hasta 1000
+curl -s "http://localhost:8080/api/runs/<run_id>/dropped"                            # ídem; vacío si no hubo descartes
+curl -s http://localhost:8080/api/runs/<run_id>/artifacts/summary.json               # cualquier archivo de la carpeta
 ```
 
-### Evaluar un run BENCH por HTTP
-
-Un run terminado hecho sobre un split del BENCH se evalúa desde el servicio (calcula
-AP@0.5 por clase, CR-01 recall y mAP@0.5, y persiste `eval_perception.json`):
+Y hay dos comandos para verlos en la terminal:
 
 ```bash
-# Dispara la evaluación y devuelve el resultado enriquecido (mAP50/model/bench_split)
-curl -X POST http://localhost:8080/api/runs/<run_id>/evaluate   # 200
-
-# Relee el resultado ya persistido (404 si el run no fue evaluado)
-curl -s http://localhost:8080/api/runs/<run_id>/evaluate        # 200
+python -m eovrt_media.tools.inspect_runs inspect runs/<run_id>                  # el resumen de una
+python -m eovrt_media.tools.inspect_runs compare runs/                          # una tabla con todas
+python -m eovrt_media.tools.inspect_runs compare runs/<run_a> runs/<run_b>      # o con las que se elijan
 ```
 
-- **422** si el run no fue sobre un split del BENCH (`bench_split` nulo) o si falta el GT en disco.
-- **409** si el run sigue en curso. El `GET /api/runs/<run_id>` expone `bench_split` y `evaluated`
-  para saber de antemano si un run es evaluable y si ya tiene evaluación.
+## Vista previa de una cámara
 
-Stream de eventos en vivo (detecciones/métricas/estado) por WebSocket:
-
-```
-WS ws://localhost:8080/api/runs/<run_id>/stream
-```
-
-### Artefactos por HTTP
+Sirve para encuadrar antes de correr. Muestra el último cuadro disponible y no guarda nada. Mientras está abierta no se puede
+disparar una corrida.
 
 ```bash
-# Detecciones paginadas (JSON)
-curl -s "http://localhost:8080/api/runs/<run_id>/detections?page=1&page_size=100"
-
-# Archivos crudos del run (soporta Range para video)
-curl -s http://localhost:8080/api/runs/<run_id>/artifacts/summary.json
-curl -s http://localhost:8080/api/runs/<run_id>/artifacts/errors.jsonl
-curl -s http://localhost:8080/api/runs/<run_id>/artifacts/previews/<archivo>.jpg
-
-# Ledger de descartes por-frame (paginado; run sin descartes → 200 vacío)
-curl -s "http://localhost:8080/api/runs/<run_id>/dropped?page=1&page_size=100"
+curl -X POST http://localhost:8080/api/preview -H "Content-Type: application/json" \
+  -d '{"mode": "raw", "ingest": {"plugin": "oak_d", "config": {"url": "192.168.1.50"}}}'
+curl -s http://localhost:8080/api/preview                  # en qué estado está
+curl -X DELETE http://localhost:8080/api/preview           # cerrarla
 ```
 
-## Endpoints y capacidades del servicio (referencia rápida)
+Con `"mode": "detect"` corre también el modelo: hay que agregar `prompts` y se puede fijar
+`"params": {"score_threshold": 0.4}`. Las imágenes llegan por el WebSocket `/api/preview/stream`; la
+[consola web](https://github.com/simonll4/e-ovrt_experimental-setup) las muestra en pantalla.
 
-Superficie implementada además de lo ya descrito arriba (detalle en `CLAUDE.md` y
-[docs/implementation-status.md](implementation-status.md)):
+Cada mensaje de ese WebSocket es binario: cuatro bytes con el largo del encabezado (un entero, con el byte más alto primero), el
+encabezado en JSON y la imagen en JPEG, de 960 píxeles de ancho como máximo. El encabezado trae `seq`, `ts`, `width`, `height`,
+`mode`, `unit_id` y `detections`, con `label`, `score` y `bbox_norm_xyxy` de cada caja. La imagen viene sin cajas: las dibuja quien
+la muestra. Al terminar llega un JSON de tipo `state`. El código de cierre es 4404 si no hay una vista previa abierta y 4503 si no
+hay un modelo cargado.
 
-- **Preview de fuente** (sin correr inferencia): `POST /api/preview` (201) abre una
-  sesión de preview sobre una fuente de ingesta, `GET /api/preview` la consulta,
-  `DELETE /api/preview` (204) la cierra, y `WS /api/preview/stream` transmite los
-  frames. Útil para encuadrar cámaras (RTSP/OAK-D) antes de disparar un run.
-- **Metadata del modelo**: `GET /api/model` — ref, adaptador y device del modelo
-  cargado al startup.
-- **Catálogos**: `GET /api/catalog/ingest-plugins` y `GET /api/catalog/datasets`.
-- **Ledger de descartes**: `GET /api/runs/{run_id}/dropped` pagina el artefacto
-  `dropped_units.jsonl` (descartes por-frame con `reason`; solo single-host — en
-  two-node responde vacío = "no instrumentado", no "cero descartes").
-- **Bus media→control** (ADR-003): apagado por default; con `bus.enabled: true` en el
-  body del run, cada detección persistida se publica por ZeroMQ XPUB en `:5557`
-  (envelope `bus.envelope.v1`, cierre con `run.lifecycle.v1/run_finished`). El JSONL
-  sigue siendo la fuente de verdad. Ver `CLAUDE.md` y `docs/operacion/37` (repo docs).
-- **Prefilter EN-2 (fuente `oak_d`)**: filtro on-device opcional, **default off**;
-  se habilita en el `ingest.config` de la corrida. Ver
-  [docs/contexto/oak-d-integration.md](contexto/oak-d-integration.md).
-- **`image_size` (catálogo de modelo)**: ajusta la resolución de letterbox del
-  adaptador GDINO. Las variantes a 560 px (`gdino-tiny-560.yaml`,
-  `gdino-base-560.yaml`) reducen ~24% la latencia con igual o mejor mAP;
-  **`grounding-dino/gdino-tiny-560` es el perfil operativo**: el que la plataforma usa por defecto, fijado con un criterio escrito en la selección S1/S2. No es un «mejor modelo»: el orden de los perfiles cambia con el escenario, y cambiar de perfil es cambiar `EOVRT_MODEL_REF`.
+Las cajas de la vista previa son orientativas: el modelo no recibe la imagen preparada igual que en una corrida (acá va sin
+las franjas negras), así que pueden diferir. Para comprobar un encuadre, conviene una corrida corta.
 
-## Topología dos nodos (Nodo A edge + Nodo B GPU)
+## Publicar en el bus
 
-La ejecución distribuida (Nodo A: ingesta + normalización + ZeroMQ REP; Nodo B:
-inferencia + artefactos + ZeroMQ REQ) se invoca **en proceso** vía
-`runtime/two_node.py:run_node_a()` / `run_node_b()`; el config debe declarar
-`topology.mode: two_node` (el loader deriva `transport.backend: network`). Ver
-[docs/deployment/two-node-docker.md](deployment/two-node-docker.md) para el despliegue
-con Docker Compose (Fase 2, `infra/twonode/`, ya completada y verificada).
+El bus lleva las detecciones a otro programa mientras la corrida avanza; así las recibe el
+[plano de control](https://github.com/Pandulc/e-ovrt_control-plane). Está apagado salvo que el pedido lo active:
 
-## Leer resultados
-
-Cada corrida genera un directorio en `EOVRT_RUNS_DIR` (default `runs/`):
-
-```
-runs/<run_id>/
-├── run_config.yaml          # Copia de la configuración original
-├── effective_config.yaml    # Configuración efectiva (defaults resueltos, URLs redactadas)
-├── run_manifest.json        # Metadatos: run_id, fechas, commit del código, archivos
-├── detections.jsonl         # Una línea JSON por unidad procesada
-├── metrics.jsonl            # Métricas por unidad
-├── errors.jsonl             # Errores recuperables
-├── dropped_units.jsonl      # Ledger por-frame de descartes (lazy: sin descartes = sin archivo)
-├── summary.json             # Resumen v2 y descriptor de despliegue
-├── run_provenance.json      # Dataset, vocabulario y fingerprint de la fuente
-└── previews/                # Previews anotados, cuando save_previews=true
+```json
+"bus": {"enabled": true, "wait_for_subscriber_ms": 10000}
 ```
 
-`summary.json` incluye latencias avg/p50/p95/p99, FPS efectivo, descartes, espera de
-backpressure, `run_descriptor`, desglose por label/prompt y VRAM máxima. `metrics.jsonl`
-usa `media.metric.v2` e incluye latencia de normalización.
+- Publica en el puerto 5557, con ZeroMQ (biblioteca de mensajería). `endpoint` lo cambia y `hwm` fija cuántos mensajes puede
+  tener en espera.
+- **Quien lee tiene que estar suscripto antes de que empiece la corrida:** lo publicado antes se pierde. Con
+  `wait_for_subscriber_ms`, la corrida lo espera ese tiempo y después arranca igual.
+- El bus nunca frena la corrida. Si un mensaje se pierde, la detección está en `detections.jsonl`. Tampoco la frena no poder
+  abrir el puerto: si está ocupado, la corrida sigue sin publicar y el motivo queda solo en el registro del servicio.
 
-Con `save_previews: true`, el consumidor renderiza previews anotados directamente desde
-`NormalizedUnit.payload`. Funciona con imágenes, vídeo, RTSP y en Nodo B sin acceso a la ruta
-original del productor; las cajas se dibujan en el espacio del payload normalizado.
+Cada mensaje trae dos partes: el tema y un sobre en msgpack (un formato binario parecido a JSON).
 
-### Inspeccionar y comparar corridas (utilitarios)
+| Tema | Cuándo sale | Qué trae en `payload` |
+|---|---|---|
+| `media.detection.v1.<run_id>` | una vez por cuadro procesado | la misma línea que se guardó en `detections.jsonl` |
+| `run.lifecycle.v1.<run_id>` | una vez, al terminar la corrida, aunque falle | `event` (`run_finished`), `media_run_id` y `status` (`succeeded`, `stopped` o `failed`) |
+
+El sobre tiene `schema_version` (`bus.envelope.v1`), `topic`, `key`, `seq`, `ts_publish_ms` y `payload`. `seq` empieza en 0 y
+avanza de a uno, también cuando un envío se descarta: un salto en la numeración es la señal de que se perdió un mensaje.
+
+Un lector completo, en Python, con `pyzmq` y `msgpack`:
+
+```python
+import json, msgpack, zmq
+
+sock = zmq.Context().socket(zmq.SUB)
+sock.connect("tcp://localhost:5557")
+sock.subscribe("media.detection.v1.")   # las detecciones
+sock.subscribe("run.lifecycle.v1.")     # el aviso de cierre
+
+while True:
+    tema, sobre = sock.recv_multipart()
+    sobre = msgpack.unpackb(sobre)
+    dato = json.loads(sobre["payload"])   # payload son los bytes de un JSON
+    if tema.startswith(b"run.lifecycle"):
+        print("terminó:", dato["status"])
+        break
+    print(sobre["seq"], dato["unit_id"], [d["label"] for d in dato["detections"]])
+```
+
+Hay que arrancarlo antes de pedir la corrida, y el pedido tiene que llevar `wait_for_subscriber_ms`. La corrida espera **dos**
+suscripciones, una por tema: con una sola, espera el tiempo completo antes de empezar.
+
+## Evaluar contra un banco de imágenes
+
+Compara las detecciones con las cajas anotadas. Da, por clase, la precisión promedio (AP, con superposición mínima de 0,5) y,
+para «persona sin casco» (CR-01), en cuántas de las personas anotadas sin casco el modelo marcó una cabeza descubierta.
+
+- Usa las anotaciones y el evaluador de [e-ovrt_datasets](https://github.com/Pandulc/e-ovrt_datasets), clonado al lado.
+- Cuentan solo las imágenes que la corrida procesó.
+- Las clases del pedido tienen que llamarse como en el banco: `person`, `helmet`, `vest` y `bare_head`.
+- El AP se calcula con 11 puntos (el método de Pascal VOC 2007), no con el de COCO: las dos cifras no se comparan.
+- `mAP50` es el promedio simple de las clases que ese conjunto tiene anotadas. Por eso el de una sola fuente no se compara con
+  el de otra, ni con el 0,551 de los resultados finales, que junta tres fuentes y, en cada clase, pesa cada una por su cantidad de cajas.
 
 ```bash
-python -m eovrt_media.tools.inspect_runs inspect runs/<run_id>
-python -m eovrt_media.tools.inspect_runs compare runs/                 # tabla comparativa
-python -m eovrt_media.tools.inspect_runs compare runs/<run_a> runs/<run_b>
+python -m eovrt_media.tools.evaluate --run runs/<run_id> \
+  --bench-coco ../e-ovrt_datasets/datasets/processed/coco/bench/curated/bench_v3.json \
+  --person-gt  ../e-ovrt_datasets/datasets/processed/coco/bench/curated/person_gt_bench_obra.json
 ```
 
-Imprime una tabla comparativa (modelo, device, unidades, detecciones, latencias, FPS, VRAM pico) y el desglose de detecciones por label de cada corrida.
+`bench_v3` es el banco vigente. Qué archivo de personas corresponde a cada conjunto está en
+[su ficha](https://github.com/Pandulc/e-ovrt_datasets/blob/main/datasets/registry/bench_v3.md). Sin esas dos opciones, el
+comando usa el primer banco del proyecto.
 
-## Evaluar percepción (BENCH)
-
-Tras ejecutar una corrida sobre imágenes del BENCH, calcule AP@0.5 por clase y CR-01 recall:
+Las corridas hechas con los conjuntos `bench_v2_test` y `bench_v2_val` también se evalúan por HTTP, siempre contra ese primer
+banco:
 
 ```bash
-python -m eovrt_media.tools.evaluate --run runs/<run_id>
+curl -X POST http://localhost:8080/api/runs/<run_id>/evaluate     # evalúa y guarda
+curl -s http://localhost:8080/api/runs/<run_id>/evaluate          # vuelve a leer lo guardado
 ```
 
-El comando auto-descubre los archivos del BENCH desde el repo hermano `../e-ovrt_datasets`.
-Si los paths difieren, páselos explícitamente:
+Las mediciones finales del proyecto no salen de acá sino de sus pruebas registradas:
+[resultados finales](https://github.com/simonll4/e-ovrt_experimental-setup/blob/main/results/README.md).
+
+## Repartirlo en dos equipos
+
+Un equipo chico, cerca de la cámara, lee y prepara los cuadros; otro, con GPU, detecta y guarda. No pasa por el servicio HTTP:
+cada parte se lanza con un archivo de configuración.
 
 ```bash
-python -m eovrt_media.tools.evaluate \
-  --run runs/<run_id> \
-  --bench-coco ../e-ovrt_datasets/datasets/processed/coco/bench/construction_site_safety_bench.json \
-  --person-gt  ../e-ovrt_datasets/datasets/processed/coco/bench/person_gt.json
+python -m eovrt_media.tools.run_node --role a --config <archivo del nodo A>.yaml
+python -m eovrt_media.tools.run_node --role b --config <archivo del nodo B>.yaml
 ```
 
-Imprime una tabla con AP@0.5 y conteos por clase, CR-01 recall, y persiste
-`runs/<run_id>/eval_perception.json` (`type: "perception"`).
+Cómo hacerlo con Docker está en [infra/twonode/README.md](../infra/twonode/README.md), y el formato del archivo, en
+[configs/README.md](../configs/README.md#el-archivo-de-una-corrida). Los archivos de `infra/twonode/configs/` son para los
+contenedores: usan rutas y nombres de equipo que solo existen ahí. Para correr sin Docker hay que escribir uno propio, con
+`prompts.set_inline`.
 
-> El CLI evalúa contra el **GT completo del BENCH** (val+test combinados, pensado para
-> `--detections` de varios splits a la vez). El endpoint HTTP `POST .../evaluate` en
-> cambio **restringe el GT a las imágenes que el run realmente procesó**, para que un run
-> de un solo split (p.ej. `bench_v2_test`) obtenga `n_gt`/AP@0.5 no deflactados. Para
-> comparar modelos por la consola, use siempre el endpoint HTTP.
+## Ajustes de rendimiento
 
-## Knobs de rendimiento
+Los tres primeros se declaran en el catálogo del modelo, `configs/models/<familia>/<variante>.yaml`, y rigen para todas las
+corridas del servicio:
 
-### Inferencia — fp16 y warmup
+| Ajuste | Qué hace |
+|---|---|
+| `runtime.half_precision` | Calcula en media precisión (fp16). Viene activado y solo actúa con GPU. Puede mover apenas las confianzas: para comparar dos corridas, tiene que ser igual en las dos |
+| `runtime.warmup` | Hace una inferencia de prueba al cargar, para que el primer cuadro no tarde de más. Viene activado |
+| `image_size` | Lado, en píxeles, de la imagen que recibe el modelo. Menos píxeles es más rápido, y las personas lejanas quedan más chicas |
+| `transport.compression` | Entre dos equipos: `codec: jpeg` o `raw`, y `quality` de 1 a 100. En un solo equipo no se comprime nada |
 
-Cada entrada del catálogo de modelo (`configs/models/<familia>/<variante>.yaml`) acepta
-un bloque `runtime` opcional:
+## Otras herramientas
 
-```yaml
-runtime:
-  half_precision: true   # fp16 (autocast en GDINO, half= en YOLOE); ignorado en CPU
-  warmup: true           # inferencia dummy al cargar; reduce latencia del primer frame
-```
+| Comando | Para qué |
+|---|---|
+| `python scripts/check_oak_d.py <ip>` | Comprobar que la OAK-D responde |
+| `python scripts/provision_oak_d.py --ip … --gateway …` | Configurar la red de una OAK-D nueva; se corre desde Windows |
+| `make download-prefilter-blob` | Bajar el detector de personas que la OAK-D puede correr adentro de la cámara |
+| `python scripts/probe_rtsp.py --config <archivo>.yaml` | Leer unos cuadros de una cámara IP y medir su cadencia, sin mostrar la clave |
+| `python -m eovrt_media.tools.preannotate_video <clip>.mp4 --out <clip>.xml` | Proponer las cajas de un video con Grounding DINO base, para corregirlas a mano en CVAT (herramienta de anotación). Necesita los pesos y los grupos `gpu` y `dev`; usa la GPU, salvo con `--device cpu` |
 
-**Defaults:** `half_precision: true`, `warmup: true` cuando el bloque se omite.
-El constructor del adaptador usa `false`/`false` si se instancia directamente (seguro en CPU).
-
-**fp16 en CPU es un no-op** — el flag se ignora automáticamente cuando `device` no es CUDA.
-
-**Reproducibilidad del BENCH:** fp16 puede mover levemente los scores de confianza y,
-con ello, el AP@0.5. Las corridas canónicas del BENCH deben fijar `half_precision`
-explícitamente en el config del experimento para que los resultados sean reproducibles.
-
-### Transporte de red — compresión JPEG
-
-La topología dos nodos acepta un bloque de compresión en la sección `transport`:
-
-```yaml
-transport:
-  compression:
-    codec: jpeg    # jpeg | raw  (default: jpeg para el transporte de red)
-    quality: 90    # 1–100; solo aplica si codec=jpeg
-```
-
-El codec viaja en el header del wire (autodescriptivo), por lo que el consumidor no
-necesita configuración. El payload FP32 cae automáticamente a `raw` con un warning.
-
-El camino single-host (`transport.backend: memory`) **no se ve afectado** — las
-corridas DBE reproducibles nunca pasan por compresión lossy.
-
-## Linting y tests
+## Pruebas
 
 ```bash
-make lint    # ruff check src tests
-make test    # pytest -q
+make lint      # revisa el código
+make test      # todas las pruebas
 ```
+
+No usan GPU, cámara ni pesos, pero para que pasen todas hacen falta los tres grupos: `gpu`, `edge` y `dev`. Con la
+instalación liviana del README corren, entre otras, las del recorrido completo:
+`pytest -q tests/test_pipeline_mock.py tests/test_runs_api.py`.
+
+Las que hablan con una OAK-D de verdad se saltean, salvo que se indique su IP:
+`EOVRT_OAK_D_HW_URL=<ip> pytest -q tests/test_oak_d_hw_e2e.py`.
+
+## Si algo no anda
+
+| Qué se ve | Por qué | Qué hacer |
+|---|---|---|
+| `/readyz` responde 503 con `No module named 'torch'` | Falta PyTorch, que hace falta también con `mock` | Instalar el grupo `gpu` o el PyTorch para CPU |
+| `make download-models` no encuentra `hf` | Falta el grupo `gpu` | `pip install -c constraints.txt -e ".[gpu]"` |
+| La OAK-D figura como no disponible | Falta el grupo `edge` | `pip install -c constraints.txt -e ".[edge]"` |
+| Un pedido responde 409 | Hay otra corrida o una vista previa abierta | Detenerla, o cerrar la vista previa |
+| La corrida queda en `failed` sin ningún cuadro | La fuente no entregó nada: carpeta vacía, ruta equivocada o cámara que no responde | Mirar `error` en `summary.json` y, con una cámara, probarla con los comandos de arriba |

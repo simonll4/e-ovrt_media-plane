@@ -1,5 +1,7 @@
 # Media Plane Completion Implementation Plan
 
+> **Es archivo: un plan de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Implement every declared media-plane capability except OAK-D Pro PoE.

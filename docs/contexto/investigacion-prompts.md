@@ -1,5 +1,8 @@
 # Reporte para Claude Code — Investigación y diseño del módulo experimental de prompts OVD
 
+> **Es archivo: el informe de partida sobre cómo escribir las palabras que se le piden al modelo, de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../README.md).
+> Las menciones a «docs/operacion», «doc N» o a una ADR sin enlace son del cuaderno interno del equipo, que no se publica.
+
 > **Anotación de adopción (2026-06-26).** Este documento es la **guía de investigación de
 > partida**; *no es autoritario*. A continuación se marca, sección por sección, qué se
 > incorpora al diseño de la capa de prompts del media-plane, qué se descarta (con

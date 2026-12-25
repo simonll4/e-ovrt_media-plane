@@ -2,7 +2,7 @@
 family: yoloe
 variant: yoloe-26s
 lineage: original
-description: "YOLOE small segmentation. Realtime (~10 FPS GPU), vocabulario corto requerido para EPP (Y-E1)."
+description: "YOLOE-26 small, pesos de segmentación. El más chico de la familia; en vivo procesó los 15 cuadros por segundo de la cámara (RT-05). Perfil de contraste."
 source: https://github.com/ultralytics/assets/releases/download/v8.4.0/yoloe-26s-seg.pt
 license: AGPL-3.0
 

@@ -1,11 +1,14 @@
-# OAK-D Pro PoE: integración como fuente viva (`oak_d`)
+# OAK-D Pro PoE: cómo se conecta y se usa como fuente en vivo (`oak_d`)
 
-Estado: **implementado y verificado con hardware real** (2026-07-13).
-Spec: `docs/_archive/superpowers/specs/2026-07-13-oak-d-source-design.md`.
+Cómo dejar la cámara lista, cómo se configura, qué hace el filtro de personas que puede correr adentro de ella y el registro
+de las pruebas con el equipo real. Está implementada y verificada con hardware desde el 2026-07-13
+([diseño](../_archive/superpowers/specs/2026-07-13-oak-d-source-design.md)).
 
-Cámara del laboratorio: `DeviceId 194430105168741300`, MAC `44:a9:2c:3f:9c:1e`,
-IP `192.168.1.50` (DHCP con reserva), bootloader `0.0.28`, sensores
-IMX378 (color, CAM_A) + par estéreo OV9282. Solo se usa el stream **RGB**.
+> Las menciones a «docs/operacion», «doc N» o a una ADR sin enlace son del cuaderno interno del equipo, que no se publica. No
+> hacen falta para entender esta página. «EN-2» y las «Tablas» son del informe del proyecto.
+
+La cámara del proyecto es una OAK-D Pro PoE con *bootloader* `0.0.28` y sensores IMX378 (color) y OV9282 (par estéreo). Se usa
+solo la imagen en color. En los ejemplos su dirección es `192.168.1.50`: hay que cambiarla por la propia.
 
 ## La trampa que cuesta medio día: viene con IP estática, no DHCP
 
@@ -26,7 +29,7 @@ python scripts/provision_oak_d.py --ip 192.168.1.50 --gateway 192.168.1.1
 # -> power-cycle del PoE. La camara pide DHCP y toma la IP.
 ```
 
-Después, **reserva DHCP por MAC** en el router (`44:a9:2c:3f:9c:1e` → `192.168.1.50`)
+Después, **reserva DHCP por MAC** en el router (la MAC de la cámara → `192.168.1.50`)
 para que no cambie nunca.
 
 ## Dos reglas que no son negociables
@@ -56,6 +59,10 @@ router hogareño no entrega PoE: hace falta **inyector o switch PoE 802.3af/at**
 inyectores *pasivos* de 24 V no sirven (la cámara negocia alimentación como PD).
 
 ## Config del media-plane
+
+Así se escribe en un archivo de corrida. En un pedido por HTTP, los mismos campos (sin `type`) van en
+`"ingest": {"plugin": "oak_d", "config": {…}}`; hay un pedido completo en
+[la verificación](#verificación-e2e-con-hardware-ejecutada-2026-07-13).
 
 ```yaml
 source:
@@ -87,9 +94,8 @@ La rotación la hace el **ISP de la cámara**, no la CPU del host: no cuesta nad
 DepthAI solo ofrece 180°/espejo/flip — **no rota 90°**; si la cámara quedara de costado
 hay que montarla derecha (o meter un nodo `ImageManip`, hoy fuera de alcance).
 
-Ejemplo completo: `configs/runs/local/oak_d_camera.yaml` (git-ignoreado). Al ser fuente
-viva, `kind=live` y `rate_control.policy=bounded_freshness` se derivan solos, y
-`source_clock=wallclock` habilita t_capture→alert (spec 40/42).
+Al ser una fuente en vivo, `kind=live` y `rate_control.policy=bounded_freshness` se derivan
+solos, y `source_clock=wallclock` permite medir el tiempo de la captura a la alerta.
 
 Robustez (revisión 2026-07-13): el plugin aparece `available: false` en el catálogo
 si el SDK DepthAI no está instalado en esa build (y el POST da 4xx claro, no un run
@@ -147,12 +153,11 @@ el registro de descartes es completo.
    ```
 
    Deja `models/edge/person-detection-retail-0013_6shave.blob` (git-ignorado,
-   como el resto de los pesos). Si el blob falta o está corrupto, la fuente
-   falla al construirse — 422/409 en el `POST /api/runs`, nunca degrada en
-   silencio a EN-0 a mitad de corrida.
+   como el resto de los pesos). Si el archivo falta, el pedido igual responde 201,
+   pero la corrida queda enseguida en `failed`, con el motivo en `error` de
+   `summary.json`. Nunca sigue sin el filtro en silencio.
 
-2. Declarar el bloque `prefilter` en `source:` (ver ejemplo completo,
-   comentado, en `configs/runs/local/oak_d_camera.yaml`):
+2. Declarar el bloque `prefilter` en `source:` (o en `ingest.config`, si es un pedido):
 
    ```yaml
    source:

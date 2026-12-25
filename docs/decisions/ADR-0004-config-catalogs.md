@@ -8,7 +8,8 @@
 > los manifiestos de corrida (antes "run configs compuestas") se movieron al repo
 > hermano `e-ovrt_experimental-setup` (`experiments/`, `prompts/`), y el servicio
 > acepta la composición equivalente **inline en el body de `POST /api/runs`**
-> (`ingest{plugin,config}` + `prompts{set_inline,active_ids}` o `prompts.ref`).
+> (`ingest{plugin,config}` + `prompts{set_inline,active_ids}`; `prompts.ref` vale solo
+> en un archivo de corrida, no en el pedido).
 > Lo que sigue vigente de esta ADR: los **catálogos de capacidades**
 > `configs/models/<familia>/<variante>.yaml` y `configs/datasets/<nombre>.yaml`, y la
 > organización de pesos por linaje (`models/<familia>/{original,finetuned}/`). Ver

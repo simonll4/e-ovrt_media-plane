@@ -1,10 +1,9 @@
 # Catálogo de modelos — YOLOE 26s fine-tuneado T1 (linear probing, jornada E-04)
 #
-# Entrada preparada por T-FT-031 (2026-08-15), ANTES de que exista el checkpoint:
-# los pesos aterrizan acá recién en la promoción T-FT-050 (copia por hash desde
-# e-ovrt_experimental-setup/finetuning/weights/finetuned/, sólo si el T1 full pasa
-# integridad y serving). Hasta entonces, usar este ref falla con "peso ausente" —
-# ese fallo es correcto y deliberado.
+# Primer tramo del ajuste fino. No se adoptó: no llegó a la ganancia pedida y perdió en
+# persona más de lo permitido (e-ovrt_experimental-setup/finetuning/README.md).
+# Los pesos no se bajan con `make download-models`: ver models/README.md. Sin ellos, usar
+# este modelo falla con "peso ausente".
 #
 # Contrato de serving D-FT-08 (aprobado por el usuario el 2026-08-15, doc 117):
 # vocabulario FIJO y ORDENADO; el schema de config rechaza cualquier diferencia de

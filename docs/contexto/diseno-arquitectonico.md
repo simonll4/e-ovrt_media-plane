@@ -1,3 +1,8 @@
+# Diseño arquitectónico del plano de medios
+
+> **Es archivo: el diseño ampliado que se escribió para la tesis, en junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../README.md).
+> Las menciones a «docs/operacion», «doc N» o a una ADR sin enlace son del cuaderno interno del equipo, que no se publica.
+
 ### 17.3.1. Introducción y propósito del capítulo
 
 El presente capítulo desarrolla el diseño arquitectónico de la plataforma experimental E-OVRT-VDP, tomando como punto de partida el alcance metodológico, las condiciones de riesgo, los escenarios de evaluación y las métricas definidas en las secciones anteriores. Su propósito es transformar esas definiciones en una organización técnica capaz de orientar la implementación de la plataforma experimental, manteniendo coherencia con los criterios de modularidad, trazabilidad, medición y control de alcance ya establecidos.

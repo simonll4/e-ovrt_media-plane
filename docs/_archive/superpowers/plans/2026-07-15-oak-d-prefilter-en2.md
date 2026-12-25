@@ -1,5 +1,8 @@
 # Pre-filtro EN-2 on-device en OAK-D + latencia de captura — Implementation Plan
 
+> **Es archivo: un plan de julio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+> Las menciones a «docs/operacion», «doc N» o a una ADR sin enlace son del cuaderno interno del equipo, que no se publica.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Activar el modo EN-2 (preselección conservadora on-device) en `OakDSource`: gate por detector de personas en la cámara con fail-open estructural, más knobs de latencia (XLink chunking, escala ISP) y la métrica `capture_to_host_ms` — todo config-driven, aditivo, y sin alterar los plugins `rtsp`/`video_file`/`image_folder`.

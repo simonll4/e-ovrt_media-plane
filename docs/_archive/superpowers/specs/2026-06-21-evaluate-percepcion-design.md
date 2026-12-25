@@ -1,5 +1,7 @@
 # Spec: `eovrt-media evaluate` — Evaluación de percepción del plano de medios
 
+> **Es archivo: un diseño de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 **Fecha:** 2026-06-21  
 **Estado:** Aprobado para implementación  
 **Rama destino:** `feat/evaluate-percepcion`

@@ -1,5 +1,7 @@
 # Media Plane Debug Framework Implementation Plan
 
+> **Es archivo: un plan de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Build a v1 debug framework that runs local media-plane debug campaigns, emits structured per-run debug events, analyzes run artifacts, and writes JSON/Markdown session reports.

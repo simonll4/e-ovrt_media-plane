@@ -1,5 +1,7 @@
 # Optimización de rendimiento del Media Plane — Implementation Plan
 
+> **Es archivo: un plan de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 > **Registro:** plan ejecutado; los steps implementados quedan marcados con `- [x]`.
 
 **Goal:** Acelerar la inferencia (fp16 + warmup) y reducir el ancho de banda del transporte de red (compresión JPEG) sin tocar contratos ni el modelo de frescura.

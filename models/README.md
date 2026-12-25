@@ -5,6 +5,23 @@ describe (adapter, rutas, umbrales por defecto) vive en `configs/models/` —
 las configs de run referencian entradas del catálogo, nunca rutas de pesos
 directamente.
 
+## Descarga
+
+Hace falta un entorno de Python 3.11 o 3.12 con las dependencias de los modelos, que ocupa unos 6 GB. Los pesos son otros 4. Desde la raíz del
+repositorio:
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -c constraints.txt -e ".[gpu]"
+make download-models          # o, directamente, ./scripts/download_models.sh
+```
+
+Para comprobar que son los archivos con que se midió, con el repositorio de experimentos al lado:
+
+```bash
+sha256sum -c --ignore-missing --quiet ../e-ovrt_experimental-setup/experiments/evidencia/INT-03/modelos.sha256
+```
+
 ## Estructura
 
 ```
@@ -46,24 +63,38 @@ en el campo `source` de cada entrada de `configs/models/`):
 | `grounding-dino/original/grounding-dino-base/` | 933 MB | [HF: IDEA-Research/grounding-dino-base](https://huggingface.co/IDEA-Research/grounding-dino-base), revisión `12bdfa3120f3e7ec7b434d90674b3396eccf88eb` | Apache-2.0 |
 | `edge/person-detection-retail-0013_6shave.blob` | 2 MB | Open Model Zoo, compilado con `blobconverter` (`make download-prefilter-blob`) | Apache-2.0 |
 | `yoloe/finetuned/t1/best.pt`, `t2/best.pt` | 20 / 28 MB | checkpoints propios (jobs 1167640 y 1167982 del clúster): `4-fine-tuning/checkpoints.zip` del paquete de evidencia, `finetuned/full-<job>/weights/best.pt` | — |
+| `mm-grounding-dino/original/mm_grounding_dino_tiny_o365v1_goldg_v3det/` (archivado) | 692 MB | [HF: openmmlab-community](https://huggingface.co/openmmlab-community/mm_grounding_dino_tiny_o365v1_goldg_v3det) | Apache-2.0 |
+| `mm-grounding-dino/original/mm_grounding_dino_base_all/` (archivado) | 936 MB | [HF: openmmlab-community](https://huggingface.co/openmmlab-community/mm_grounding_dino_base_all) | Apache-2.0 |
+| `mm-grounding-dino/original/mm_grounding_dino_large_all/` (archivado) | 1376 MB | [HF: openmmlab-community](https://huggingface.co/openmmlab-community/mm_grounding_dino_large_all) | Apache-2.0 |
 
-**Versiones fijadas (✎ 2026-10-27).** `download_models.sh` baja cada peso en la versión exacta con
+**Versiones fijadas.** `download_models.sh` baja cada peso en la versión exacta con
 que se midió: la revisión del Hub de cada Grounding DINO y el release `v8.4.0` de
 `ultralytics/assets` (YOLOE-26, `mobileclip2_b.ts`, `yolo26n.pt`). Verificado el 2026-10-27: las
 dos revisiones del Hub son las que tenía `main`; el digest sha256 que publica GitHub para los seis
 assets de YOLOE coincide con los pesos en uso; y `blobconverter` vuelve a compilar el blob de la
 OAK-D idéntico byte a byte. Los checkpoints del ajuste fino no se descargan de ningún lado: se
-copian del paquete de evidencia (job 1167640 → `t1/`, job 1167982 → `t2/`).
+copian del paquete de evidencia (job 1167640 → `t1/`, job 1167982 → `t2/`). Ninguno de los dos se adoptó: no
+pasaron todos los criterios fijados antes de evaluarlos. `yolo26n.pt` no es un modelo de la plataforma: lo pide la
+biblioteca Ultralytics en su primera corrida.
 
-**Cabeza de cajas de `grounding-dino-base` (✎ 2026-10-30).** El checkpoint del Hub guarda la cabeza compartida del
+**Comprobar las huellas.** Las de los pesos en uso (todos menos los archivados de MM-Grounding-DINO) están en `experiments/evidencia/INT-03/modelos.sha256`, en
+`e-ovrt_experimental-setup`. Con los dos repositorios uno al lado del otro, desde la raíz de este:
+
+```bash
+sha256sum -c ../e-ovrt_experimental-setup/experiments/evidencia/INT-03/modelos.sha256
+```
+
+Los que no se hayan descargado figuran como faltantes.
+
+**Cabeza de cajas de `grounding-dino-base`.** El checkpoint del Hub guarda la cabeza compartida del
 decoder como `model.decoder.bbox_embed.0.*`; `transformers==5.12.1` (fijado en `constraints.txt`) no mapea ese
 nombre y la deja en valores de inicialización sin avisar (`missing_keys` vacío), así que el decoder no refina las
 cajas. El adaptador la restaura al cargar (`restore_decoder_bbox_head`, con aviso en el log). `tiny` guarda la
-cabeza como `bbox_embed.0.*` y no pasa por ahí. Si `sha256sum -c` de la lista de huellas dice que el
+cabeza como `bbox_embed.0.*` y no pasa por ahí. Si `sha256sum -c` de esa lista de huellas dice que el
 `model.safetensors` de base no coincide, volver a bajarlo con `make download-models`: un archivo guardado con
 `save_pretrained` desde una carga rota conserva la cabeza sin entrenar.
 
-✎ 2026-12-06 — **qué se restaura, y qué pasó en la biblioteca.** Son seis tensores: los pesos y los sesgos de las
+**Qué se restaura, y qué pasó en la biblioteca.** Son seis tensores: los pesos y los sesgos de las
 tres capas de la cabeza (`model.decoder.bbox_embed.0.layers.{0,1,2}`). El adaptador los copia del mismo archivo
 publicado; no hay entrenamiento. La biblioteca corrigió el defecto en la versión 5.21.0
 ([huggingface/transformers#49827](https://github.com/huggingface/transformers/pull/49827), integrado el 2026-10-22
@@ -74,20 +105,17 @@ sin tocar da la misma salida que la 5.12.1 con `restore_decoder_bbox_head`. Con 
 comprueba que la cabeza coincide con la del archivo y no hace nada. La versión fijada sigue siendo la 5.12.1, que
 es con la que se midió.
 
-✎ 2026-12-07 — **qué cambió en las cifras, y otra diferencia de la misma versión.** Con la cabeza restaurada, el
+**Qué cambió en las cifras, y otra diferencia de la misma versión.** Con la cabeza restaurada, el
 mAP50 de base en el banco de imágenes quedó igual (0,5249 → 0,5248) y el F1 por episodio en el rodaje pasó de 0,714
 a 0,676 (un episodio detectado menos, de 33, y dos falsas alertas más); ninguna conclusión cambió. Aparte, la
 5.12.1 procesa distinto las posiciones del texto del prompt en Grounding DINO (tiny y base): la biblioteca lo
 corrigió en la 5.23.0 ([#49886](https://github.com/huggingface/transformers/pull/49886)). No es un peso, así que
 ninguna huella lo ve, y el adaptador no lo corrige: los resultados del proyecto son los de la versión fijada.
-| `mm-grounding-dino/original/mm_grounding_dino_tiny_o365v1_goldg_v3det/` (archivado) | 692 MB | [HF: openmmlab-community](https://huggingface.co/openmmlab-community/mm_grounding_dino_tiny_o365v1_goldg_v3det) | Apache-2.0 |
-| `mm-grounding-dino/original/mm_grounding_dino_base_all/` (archivado) | 936 MB | [HF: openmmlab-community](https://huggingface.co/openmmlab-community/mm_grounding_dino_base_all) | Apache-2.0 |
-| `mm-grounding-dino/original/mm_grounding_dino_large_all/` (archivado) | 1376 MB | [HF: openmmlab-community](https://huggingface.co/openmmlab-community/mm_grounding_dino_large_all) | Apache-2.0 |
 
 Documentación de referencia: [Ultralytics YOLOE](https://docs.ultralytics.com/models/yoloe/)
 y [Transformers Grounding DINO](https://huggingface.co/docs/transformers/model_doc/grounding-dino).
 
-**YOLOE-26: qué corre de cada checkpoint (✎ 2026-12-08).** Inspección en CPU con `ultralytics` 8.4.86 (la fijada)
+**YOLOE-26: qué corre de cada checkpoint.** Inspección en CPU con `ultralytics` 8.4.86 (la fijada)
 y el adaptador real. No cambia ninguna salida ni ningún resultado medido.
 
 - **Solo hay pesos de segmentación.** Ultralytics publica YOLOE-26 únicamente como segmentación de instancias
@@ -122,9 +150,9 @@ conversión oficial a transformers en la org `openmmlab-community` del Hub);
 usaban el mismo adapter `grounding_dino` (transformers >= 4.50, model_type
 `mm-grounding-dino`). Sus catálogos fueron archivados en
 `configs/_archive/mm-grounding-dino/` y `scripts/download_models.sh` **ya no
-descarga sus pesos**. Resultado histórico: MM-GDINO-tiny fue **descartado en el
-Sprint 2 por bounding boxes rotos**. ✎ 2026-12-07: esas cajas no eran del
-checkpoint. Eran del mismo defecto de carga de `transformers` 5.12.1
+descarga sus pesos**. En la primera selección de modelos,
+MM-GDINO-tiny se descartó porque entregaba cajas degeneradas. Esas cajas no eran del
+checkpoint, sino del mismo defecto de carga de `transformers` 5.12.1
 (#49827): en los tres checkpoints MM-GDINO, las capas 1 a 5 de la cabeza de
 cajas del decoder reciben la de la capa 0, sin aviso. Con la 5.21.0 el mismo
 archivo da cajas normales. Medida después en `bench_v3` con la carga
@@ -158,24 +186,17 @@ Convención por familia de modelo:
 2. Crear su entrada de catálogo en `configs/models/<familia>/<nombre>.yaml`
    (ver ejemplos existentes: `family`, `variant`, `lineage`, `adapter`,
    ruta de pesos y umbrales por defecto).
-3. Referenciarlo desde una run config con `model.ref: <familia>/<nombre>`.
-
-## Descarga
-
-```bash
-make download-models
-# o directamente:
-./scripts/download_models.sh
-```
+3. Arrancar el servicio con ese modelo: `EOVRT_MODEL_REF=<familia>/<nombre> make serve`.
 
 ## Notas
 
 - Los pesos **no se versionan** en Git (ver `.gitignore`); solo se versionan
   los archivos de configuración livianos (tokenizer, config.json, etc.).
 - **`models/yoloe/original/mobileclip2_b.ts`** es el encoder de texto de los
-  prompts de YOLOE. ✎ 2026-10-27: **lo descarga `download_models.sh`** (es un
-  release asset de `ultralytics/assets` v8.4.0; la nota anterior decía que no lo
-  era). El compose de `infra/` lo monta desde ahí como cache
+  prompts de YOLOE. **Lo descarga `download_models.sh`** (es un archivo del
+  release v8.4.0 de `ultralytics/assets`). El compose de `infra/` lo monta desde ahí como cache
   (`/app/mobileclip2_b.ts`) para que el contenedor no lo re-descargue: **si el
   archivo no existe en el host, Docker crea una carpeta vacía con ese nombre** y
-  YOLOE falla al cargar. Bajarlo antes del primer `up` de una instancia YOLOE.
+  YOLOE falla al cargar. Bajarlo antes del primer `up` de cualquier detector, porque todos lo montan.
+  Si ya pasó, borrar esa carpeta (`sudo rmdir models/yoloe/original/mobileclip2_b.ts`) y volver a bajar: el
+  script solo mira que el nombre exista, así que con la carpeta ahí dice «ya existe» y no lo baja.

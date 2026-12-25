@@ -87,8 +87,9 @@ class BusPublisher:
 
         Drena notificaciones hasta juntar `expected` o hasta que venza el
         `timeout_ms` total (no por notificacion individual). Si el deadline vence
-        habiendo drenado menos de `expected`, devuelve False: la corrida sigue
-        igual, sin bus (el JSONL es la verdad). Nunca levanta.
+        habiendo drenado menos de `expected`, devuelve False y la corrida publica
+        igual: lo que salga antes de que haya un suscriptor se pierde, pero esta en
+        detections.jsonl. Nunca levanta.
         """
         poller = zmq.Poller()
         poller.register(self._sock, zmq.POLLIN)

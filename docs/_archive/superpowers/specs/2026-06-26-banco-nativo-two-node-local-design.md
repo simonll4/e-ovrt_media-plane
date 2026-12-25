@@ -1,5 +1,7 @@
 # Diseño: banco nativo preliminar para pruebas two-node locales
 
+> **Es archivo: un diseño de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 ## Objetivo
 
 Construir una primera versión operativa para ejecutar el plano de medios en

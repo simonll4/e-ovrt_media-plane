@@ -1,5 +1,8 @@
 # Media-Plane Service (Fase 1 DBE) Implementation Plan
 
+> **Es archivo: un plan de julio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+> Las menciones a «docs/operacion», «doc N» o a una ADR sin enlace son del cuaderno interno del equipo, que no se publica.
+
 > **SUPERSEDED (2026-07-03):** este plan fue escrito contra una versión sin cerrar del
 > spec (2026-07-01) y no cubre los gaps operacionales encontrados en la auditoría del
 > 2026-07-02 (retención de `RUNS_DIR`, SIGTERM/graceful shutdown, watchdog, rebase de

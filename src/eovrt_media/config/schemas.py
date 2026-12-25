@@ -522,7 +522,8 @@ class OutputsConfig(BaseModel):
     save_previews: bool = True
     # None = sin límite (default): un preview por frame procesado. Un entero lo capea
     # (útil para runs RTSP largos donde miles de jpg pesarían). Los previews se escriben
-    # DESPUÉS de cerrar la métrica G2A, así que no afectan la latencia de detección.
+    # en otro hilo, con una cola corta: si se llena, se pierde algún preview, nunca una
+    # detección.
     preview_max: int | None = None
     save_annotated_video: bool = False
     video_fps: float | None = None

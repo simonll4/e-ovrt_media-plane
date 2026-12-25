@@ -2,7 +2,7 @@
 family: yoloe
 variant: yoloe-26l
 lineage: original
-description: "YOLOE large segmentation (39.3M params). Precisión alta manteniendo posible realtime (Y-E3/Y-E4 @ 960px)."
+description: "YOLOE-26 large, pesos de segmentación (39,3 millones de parámetros). No se midió en los resultados finales."
 source: https://github.com/ultralytics/assets/releases/download/v8.4.0/yoloe-26l-seg.pt
 license: AGPL-3.0
 

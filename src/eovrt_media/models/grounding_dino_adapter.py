@@ -181,8 +181,8 @@ class GroundingDinoHFAdapter(BaseDetectorAdapter):
 
         processor_kwargs: dict = {"images": image, "text": text, "return_tensors": "pt"}
         if self.image_size is not None:
-            # Mismo tamaño que el camino del pipeline (forward/input_spec): la
-            # variante de catálogo debe inferir igual por predict que por forward.
+            # No es la entrada de una corrida: acá el procesador filtra al reducir y no rellena;
+            # forward() usa un lienzo con franjas negras y sin filtro. Las cajas pueden diferir.
             processor_kwargs["size"] = {
                 "shortest_edge": self.image_size,
                 "longest_edge": self.image_size,

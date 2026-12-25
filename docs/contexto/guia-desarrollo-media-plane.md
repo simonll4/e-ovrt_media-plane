@@ -1,5 +1,7 @@
 # Guía de desarrollo del Media Plane — E-OVRT
 
+> **Es archivo: la guía con que se empezó a construir, de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../README.md).
+
 ## 1. Propósito del Media Plane
 
 El Media Plane es el componente encargado de transformar entradas visuales en evidencia perceptiva normalizada. Su responsabilidad principal es procesar imágenes, videos, datasets, cámaras o streams, ejecutar inferencia open-vocabulary y publicar eventos de percepción consumibles por el plano de control.

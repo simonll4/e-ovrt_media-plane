@@ -1,5 +1,8 @@
 # Pre-filtro de frames on-device en OAK-D (EN-2) — Diseño
 
+> **Es archivo: un diseño de julio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+> Las menciones a «docs/operacion», «doc N» o a una ADR sin enlace son del cuaderno interno del equipo, que no se publica.
+
 **Fecha**: 2026-07-15
 **Estado**: propuesto (pendiente de revisión)
 **Repos afectados**: `e-ovrt_media-plane` (código), `docs/` (tesis: EN-2 pasa de "condicionada" a "implementada como variante opcional")

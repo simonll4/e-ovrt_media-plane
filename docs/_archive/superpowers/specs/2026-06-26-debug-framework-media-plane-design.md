@@ -1,5 +1,7 @@
 # Diseño: framework de debug del media plane v1
 
+> **Es archivo: un diseño de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 ## Objetivo
 
 Crear un framework de debug para ejecutar campañas de prueba del media plane,

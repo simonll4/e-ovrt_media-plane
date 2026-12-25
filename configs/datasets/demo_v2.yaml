@@ -1,8 +1,8 @@
-# DEMO v2 — CHV train split (1064 imgs)
-# Imágenes del rol DEMO: CHV train, calidad alta, 0 defectos de anotación.
-# Solo positivos (person/helmet/vest); sin bare_head ni negativos explícitos.
-# Uso: smoke-test cualitativo del pipeline; no usar para evaluación cuantitativa.
-description: "DEMO v2: 1064 imgs CHV train (person/helmets color/vest). Calidad alta, 0 defectos. Solo positivos EPP."
+# Las 1.330 imágenes de CHV. La carpeta junta sus tres particiones; el nombre «demo_v2» viene de cuando
+# se había elegido solo la de entrenamiento (1.064).
+# Tiene personas, cascos y chalecos; no marca cabezas descubiertas ni a quién le falta algo.
+# Uso: probar el pipeline a ojo; no usar para evaluación cuantitativa (para eso está bench_v3).
+description: "DEMO v2: las 1330 imgs de CHV (person/helmets color/vest). Solo positivos EPP."
 dataset_id: chv
 view: canonical_v2
 split: demo_v2

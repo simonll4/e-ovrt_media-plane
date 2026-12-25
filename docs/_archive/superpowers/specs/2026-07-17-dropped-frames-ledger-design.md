@@ -1,5 +1,7 @@
 # Registro por-frame de descartes — Diseño (Pieza A2)
 
+> **Es archivo: un diseño de julio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 **Fecha**: 2026-07-17
 **Estado**: aprobado en brainstorming; pendiente de plan de implementación
 **Repo**: `e-ovrt_media-plane`

@@ -1,5 +1,8 @@
 # OakDSource: integración OAK-D Pro PoE como fuente viva
 
+> **Es archivo: un diseño de julio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+> Las menciones a «docs/operacion», «doc N» o a una ADR sin enlace son del cuaderno interno del equipo, que no se publica.
+
 **Fecha**: 2026-07-13
 **Estado**: aprobado (diseño validado en sesión con el usuario)
 **Contexto previo**: ADR-0005 (EBE vía RTSP) dejó `OakDSource` declarado-no-implementado

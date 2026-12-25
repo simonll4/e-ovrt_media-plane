@@ -1,5 +1,8 @@
 # Kickoff: implementación del andamiaje de despliegue
 
+> **Es archivo: las instrucciones con que se arrancó el despliegue, de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../README.md).
+> Las menciones a «docs/operacion», «doc N» o a una ADR sin enlace son del cuaderno interno del equipo, que no se publica.
+
 Lee primero el spec completo:
 `docs/superpowers/specs/2026-06-21-plano-medios-topologia-despliegue-andamiaje-design.md`
 

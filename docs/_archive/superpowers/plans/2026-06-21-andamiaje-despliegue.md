@@ -1,5 +1,7 @@
 # Andamiaje de Despliegue — Topologías DBE/EBE Implementation Plan
 
+> **Es archivo: un plan de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Reorganizar el pipeline del plano de medios de loop síncrono a arquitectura productor/consumidor desacoplada, implementando el escenario A (un host + DBE) con todas las costuras para EBE/dos-nodos/IPC/network declaradas pero no implementadas.

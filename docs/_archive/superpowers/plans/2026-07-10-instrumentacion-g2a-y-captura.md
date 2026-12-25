@@ -1,5 +1,8 @@
 # Instrumentación G2A y timestamps de captura (media-plane)
 
+> **Es archivo: un plan de julio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+> Las menciones a «docs/operacion», «doc N» o a una ADR sin enlace son del cuaderno interno del equipo, que no se publica.
+
 > **EJECUTADO el 2026-07-10.** Las 4 tareas están completas. Resultados, evidencia y deuda:
 > `docs/operacion/39-instrumentacion-g2a-media-plane.md` (repo `docs`).
 >

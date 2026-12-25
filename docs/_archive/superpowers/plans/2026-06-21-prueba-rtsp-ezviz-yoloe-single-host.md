@@ -1,5 +1,7 @@
 # Prueba RTSP EZVIZ con YOLOE en un solo host — Plan de Implementación
 
+> **Es archivo: un plan de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Ejecutar una validación reproducible de una cámara EZVIZ RTSP usando YOLOE-26s en `cuda:0`, sin versionar la URI ni las credenciales.

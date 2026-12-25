@@ -1,5 +1,7 @@
 # Diseño: Infra de deploy del Media Plane
 
+> **Es archivo: un diseño de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 **Fecha:** 2026-06-24
 **Rama:** `feat/ebe-fuente-viva`
 **Estado:** implementado y verificado

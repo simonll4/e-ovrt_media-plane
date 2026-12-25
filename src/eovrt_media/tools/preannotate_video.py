@@ -1,8 +1,9 @@
 """Pre-anotación de video para el video-gt-lab (GT del clip bench, spec 43).
 
-GDINO-base (más fuerte que el tiny evaluado — anti-circularidad) + ByteTrack
-sobre las cajas de persona + inicialización de has_helmet/has_vest por
-asociación espacial. Emite CVAT for video 1.1 listo para corrección humana.
+Grounding DINO base + ByteTrack sobre las cajas de persona, con has_helmet/has_vest iniciales por
+asociación espacial. Se usó base para no medir el perfil operativo (tiny) contra sus propias cajas;
+es de la misma familia y también se evalúa, así que el sesgo se reduce, no se elimina. Emite CVAT
+for video 1.1: la referencia es la corrección humana, no esta salida.
 
 Uso: python -m eovrt_media.tools.preannotate_video clip.mp4 --out clip.xml \
          [--sample-fps 10] [--device cuda] [--preview]

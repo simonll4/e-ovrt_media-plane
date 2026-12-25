@@ -1,5 +1,7 @@
 # BENCH Gate — Optimización de rendimiento (fp16 + warmup + numpy directo)
 
+> **Es archivo: un informe de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../README.md).
+
 **Rama:** `feat/ebe-fuente-viva`  
 **Fecha:** 2026-06-23  
 **Contexto:** Gate obligatorio antes de merge del plan `rendimiento-media-plane` (Tasks 3–6).  

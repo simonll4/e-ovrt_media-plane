@@ -13,7 +13,7 @@ válidas; su disponibilidad en este build es distinta:
 | | Un host | Dos nodos |
 |---|---|---|
 | **DBE** | **implementado** — escenario principal | **implementado** — `NetworkTransportAdapter` ZeroMQ REQ/REP |
-| **EBE** | **implementado** — `RtspSource` + `bounded_freshness` + `pixel_data` | **implementado** — `run_node_a`/`run_node_b`, validado en LAN |
+| **EBE** | **implementado** — `RtspSource` u `OakDSource` + `bounded_freshness` | **implementado (*)** — `run_node_a`/`run_node_b`; probado con los dos nodos en una misma máquina y archivos como fuente. No hay registro de una prueba con una cámara ni entre dos equipos físicos |
 
 (*) EBE ya implica alta complejidad de montaje (cámara real, entorno controlado, stream en vivo). Agregar la topología distribuida encima puede no aportar valor experimental suficiente para justificarlo dentro del alcance académico del proyecto. La combinación más informativa para comparar el impacto de la distribución es **DBE un host vs DBE dos nodos**, porque el escenario está completamente controlado y los resultados son reproducibles. EBE distribuido queda como combinación posible pero de prioridad baja.
 
@@ -114,7 +114,7 @@ rate_control:
   max_queue_size: 8    # backpressure: el lector se bloquea si la cola se llena
 ```
 
-**Fuente viva con `deterministic`**: una cámara no se puede frenar. Si se usa `deterministic` con una fuente viva (caso atípico), no hay backpressure posible y la cola crecería sin control. Por eso `max_queue_size` es un límite duro con comportamiento de overflow explícito (`fail_run` por defecto) — nunca una cola infinita.
+**Fuente viva con `deterministic`**: una cámara no se puede frenar. Si se usa `deterministic` con una fuente viva (caso atípico), la cola no crece: al llenarse `max_queue_size`, el lector espera, y los cuadros que la cámara entrega mientras tanto se atrasan o se pierden fuera de la plataforma, sin quedar contados. Por eso, con una cámara se usa `bounded_freshness`.
 
 ### Política `bounded_freshness` (default para fuente viva / EBE)
 

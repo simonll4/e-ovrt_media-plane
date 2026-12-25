@@ -2,7 +2,7 @@
 family: grounding-dino
 variant: gdino-tiny
 lineage: original
-description: "Grounding DINO tiny. Open-vocabulary con frases compuestas; el más liviano de la familia (G-E1)."
+description: "Grounding DINO tiny con la imagen llevada a 800 px. Contraste de resolución del perfil operativo (IMG-04, ALR-09)."
 source: https://huggingface.co/IDEA-Research/grounding-dino-tiny
 license: Apache-2.0
 

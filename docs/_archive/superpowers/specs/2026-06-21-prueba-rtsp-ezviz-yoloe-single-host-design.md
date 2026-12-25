@@ -1,5 +1,7 @@
 # Diseño: validación RTSP EZVIZ con YOLOE en un solo host
 
+> **Es archivo: un diseño de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 ## Objetivo
 
 Validar de punta a punta una cámara EZVIZ en la LAN mediante RTSP y detección real

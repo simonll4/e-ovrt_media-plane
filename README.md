@@ -1,155 +1,160 @@
-# E-OVRT-VDP Media Plane
+# e-ovrt_media-plane
 
-Repositorio experimental del plano de medios de E-OVRT-VDP.
+**El plano de medios: el servicio que mira imágenes o video y detecta personas, cascos y chalecos.**
 
-Este componente implementa la ruta crítica visual: ingesta de fuentes DBE/EBE,
-normalización, transporte productor/consumidor, inferencia open-vocabulary,
-postproceso y persistencia de artefactos versionados.
+> Es una parte de **[E-OVRT-VDP](https://github.com/simonll4/e-ovrt-vdp)**, una plataforma experimental que mira video de
+> obra y avisa cuando una persona está sin casco o sin chaleco de alta visibilidad.
+>
+> [Qué es el proyecto](https://github.com/simonll4/e-ovrt-vdp) ·
+> [Resultados finales](https://github.com/simonll4/e-ovrt_experimental-setup/blob/main/results/README.md) ·
+> [Levantar la plataforma completa](https://github.com/simonll4/e-ovrt_experimental-setup/blob/main/infra/platform/README.md) ·
+> [El informe](https://github.com/simonll4/e-ovrt-vdp/blob/main/informe/README.md)
 
-Desde la **Fase 1 (Spec A)** el media-plane **no es un CLI**: es un **servicio de
-inferencia HTTP/WS** (FastAPI) que carga el modelo una vez al startup y mantiene un
-único run activo. Las corridas se disparan por `POST /api/runs`; los utilitarios
-ex-subcomandos se invocan como módulos (`python -m eovrt_media.tools.*`). La guía
-completa de uso está en [docs/usage.md](docs/usage.md).
+Es un servicio HTTP: recibe una carpeta de imágenes, un video, una cámara IP o una OAK-D (cámara), y entrega por cada
+cuadro qué vio, dónde y con cuánta confianza, en archivos y, si se le pide, también por un bus de mensajes. El modelo se
+carga una vez, al arrancar, y no se entrena para la obra: se le dice en palabras qué buscar, por ejemplo `person`, `helmet`
+y `vest`. No decide si hay una infracción, no avisa a nadie y no sigue a una persona de un cuadro al siguiente; de eso se
+ocupan los otros repositorios.
 
-Las cuatro combinaciones escenario × topología están implementadas: DBE/EBE en un host
-(`memory`) y en dos nodos (`network`/ZeroMQ, hoy invocado en proceso). El detalle
-verificable está en [docs/implementation-status.md](docs/implementation-status.md).
+Lo que aporta es el servicio, no un modelo: los modelos son publicados por otros y se cambian con un nombre. Con cualquiera de
+ellos, el pedido, el formato de salida y las mediciones son los mismos.
 
-**No implementa** patrones de riesgo, alertas, UI, notificaciones, MOT formal, zonas ni lógica de plano de control.
+## Cómo funciona
 
----
-
-## Quick Start
-
-### Instalación
-
-```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip setuptools wheel
-pip install -e ".[dev]"
+```text
+imágenes · video · cámara IP · OAK-D
+        │  lee cada cuadro y lo lleva al tamaño del modelo
+        ▼
+  cola: con archivos, la lectura espera; con una cámara, se descarta lo más viejo
+        │
+        ▼
+  modelo cargado al arrancar + palabras del pedido
+        │
+        ▼
+  runs/<run_id>/   ·   WebSocket   ·   bus de mensajes :5557 (opcional)
 ```
 
-### Descarga de modelos
+- **Un servicio, un modelo.** Se elige al arrancar, con `EOVRT_MODEL_REF`; el pedido no puede cambiarlo.
+- **Una actividad por vez.** Con otra corrida o una vista previa de cámara abierta, el pedido recibe un 409.
+- **Las detecciones quedan primero en el archivo.** Cada línea de `detections.jsonl` es un evento `media.detection.v1`; el
+  bus publica una copia, y si un mensaje se pierde vale el archivo.
+
+Los modelos que se pueden cargar están en `configs/models/`:
+
+| Familia | Nombre en `EOVRT_MODEL_REF` |
+|---|---|
+| Grounding DINO, tiny y base, con entrada de 560 o de 800 px | `grounding-dino/gdino-tiny-560`, `…/gdino-base-560`, `…/gdino-tiny`, `…/gdino-base` |
+| YOLOE-26, en cuatro tamaños | `yoloe/yoloe-26s`, `…/yoloe-26m`, `…/yoloe-26l`, `…/yoloe-26x` |
+| YOLOE-26s ajustado por el proyecto; sus pesos no se descargan con `make download-models` | `yoloe/yoloe-26s-ft-t1`, `…/yoloe-26s-ft-t2` |
+| Simulado, para probar sin pesos | `mock` |
+
+`grounding-dino/gdino-tiny-560` es el perfil operativo: el que la plataforma usa por defecto.
+
+## Probarlo
+
+Alcanza con Python 3.11 o 3.12 en Linux o WSL: sin GPU, sin cámara y sin descargar modelos. Se usa un modelo simulado, que
+inventa las detecciones y sirve para ver el recorrido completo. PyTorch hace falta igual; el primer `pip` instala su
+versión para CPU, mucho más liviana. Si tu equipo tiene otra versión de Python, [`uv`](https://docs.astral.sh/uv/) consigue la que hace falta: en lugar de
+`python3 -m venv .venv`, `uv venv --python 3.12 --seed .venv`.
 
 ```bash
-make download-models
+git clone https://github.com/simonll4/e-ovrt_media-plane.git
+cd e-ovrt_media-plane
+python3 -m venv .venv && source .venv/bin/activate
+pip install torch==2.12.1 torchvision==0.27.1 --index-url https://download.pytorch.org/whl/cpu
+pip install -c constraints.txt -e ".[dev]"
+EOVRT_MODEL_REF=mock make serve        # queda escuchando en http://localhost:8080
 ```
 
-### Levantar el servicio
-
-El **modelo se carga una vez al startup** desde `EOVRT_MODEL_REF` (una `ref` del
-catálogo `configs/models/`, o `mock` para validar sin pesos). Correr **desde la raíz**
-del media-plane (los catálogos de datasets usan rutas `../e-ovrt_datasets` relativas al CWD).
+En otra terminal, desde la misma carpeta:
 
 ```bash
-# uvicorn --factory eovrt_media.service.app:create_app en :8080
-EOVRT_MODEL_REF=mock make serve
+# Una imagen de prueba. También sirve copiar ahí una foto propia, .jpg o .png.
+.venv/bin/python -c "from PIL import Image; Image.new('RGB', (640, 480), 'gray').save('data/samples/images/prueba.png')"
 
-# Smoke: verifica /healthz + /readyz
-make smoke
+curl http://localhost:8080/readyz      # {"status":"ready","model":"mock"}
+
+curl -X POST http://localhost:8080/api/runs -H "Content-Type: application/json" -d '{
+  "ingest": {"plugin": "image_folder", "config": {"path": "data/samples/images"}},
+  "prompts": {"set_inline": {"id": "demo", "classes": [
+    {"id": "person", "phrasings": {"default": ["person"]}},
+    {"id": "helmet", "phrasings": {"default": ["helmet"]}},
+    {"id": "vest", "phrasings": {"default": ["vest"]}}
+  ]}}
+}'                                     # {"run_id":"run_..."}
 ```
 
-### Disparar una corrida
+Tiene que aparecer la carpeta `runs/<run_id>/`, con un `summary.json` que dice `"status": "succeeded"`, un
+`detections.jsonl` con una línea por imagen y, en `previews/`, cada imagen con sus cajas dibujadas. En
+`http://localhost:8080/docs` están todas las rutas del servicio, listas para probar desde el navegador.
 
-El modelo nunca viaja en el request (es fijo por instancia); el body declara la fuente
-de ingesta y los prompts. Un solo run activo a la vez (un segundo POST → 409).
-✎ 2026-08-28: el slot es **de actividad, no sólo de runs** (`service/activity_slot.py`): una
-**preview** abierta también lo ocupa, así que `POST /api/runs` con una preview activa responde
-409 igual que con otro run — y viceversa (`docs/operacion/130`).
-
-```bash
-curl -X POST http://localhost:8080/api/runs \
-  -H "Content-Type: application/json" \
-  -d '{
-        "ingest": {"plugin": "image_folder", "config": {"path": "/ruta/a/imagenes"}},
-        "prompts": {
-          "set_inline": {
-            "id": "demo",
-            "classes": [{"id": "person", "phrasings": {"default": ["person"]}}]
-          },
-          "active_ids": ["person"]
-        }
-      }'
-# -> 201 {"run_id": "run_..."}
-```
-
-Para usar un dataset del catálogo, pasar `config.dataset: <nombre>` en vez de `path`.
-Ver [docs/usage.md](docs/usage.md) para el contrato completo (WebSocket de eventos,
-artefactos por HTTP, detener/borrar corridas) y la topología dos nodos.
-
-### Ver resultados
-
-```bash
-ls runs/
-cat runs/<run_id>/summary.json
-head runs/<run_id>/detections.jsonl
-python -m eovrt_media.tools.inspect_runs inspect runs/<run_id>
-```
-
-### Linting y tests
+Para revisar el código y correr las pruebas del recorrido con el modelo simulado:
 
 ```bash
 make lint
-make test
+pytest -q tests/test_pipeline_mock.py tests/test_runs_api.py
 ```
 
----
+Lo que necesita algo más:
 
-## Estructura
+| Si querés… | Hace falta |
+|---|---|
+| correr todas las pruebas | `pip install -c constraints.txt -e ".[gpu,edge,dev]"` y `make test`; no usan GPU, cámara ni pesos |
+| detectar de verdad | Un entorno nuevo, `pip install -c constraints.txt -e ".[gpu,dev]"`, `make download-models` y arrancar con un modelo del catálogo, por ejemplo `EOVRT_MODEL_REF=grounding-dino/gdino-tiny-560 make serve`. Pensado para una GPU NVIDIA; sin ella usa la CPU y tarda mucho más |
+| usar una cámara | Una cámara IP con RTSP, o una OAK-D y el extra `edge`: [docs/usage.md](docs/usage.md) |
+| medir contra los bancos de imágenes | [e-ovrt_datasets](https://github.com/Pandulc/e-ovrt_datasets) clonado al lado de este repositorio |
+| correrlo en Docker, en uno o en dos equipos | [infra/README.md](infra/README.md) |
 
-```
-src/eovrt_media/        # Paquete principal
-├── service/            # Servicio FastAPI: app+lifespan, settings, RunManager, events, routers/
-├── tools/              # Utilitarios ex-CLI (evaluate, inspect_runs, preannotate_video, run_node, videogt) — python -m
-├── config/             # Esquemas Pydantic + loader (dict-based, resolve_model_ref, set_inline)
-├── contracts/          # Contratos Pydantic (VisualUnit, NormalizedUnit, eventos)
-├── sources/            # Fuentes + registry de plugins de ingesta (image_folder, video_file, rtsp, oak_d)
-├── models/             # Adaptadores de modelo (mock, grounding_dino, yoloe)
-├── preprocessing/      # Normalización de unidades visuales
-├── postprocessing/     # Filtros y normalización de detecciones
-├── runtime/            # Productor/consumidor, execute_run + RunControl, two-node
-├── transport/          # Canal productor/consumidor (memory y network/ZeroMQ)
-├── metrics/            # Timers y agregación de métricas (p95/p99, FPS)
-├── debugging/          # Diagnóstico de runs (analyzer, reporter)
-├── evaluation/         # Evaluación perceptual contra el bench (AP@0.5, CR-01)
-├── sinks/              # Persistencia de artefactos en runs/<run_id>/
-└── visualize.py        # Utilidad de renderizado de detecciones
-```
+## Dónde encaja
 
-> La ruta de debug two-node-local (`tools/debug_run.py`) se eliminó el 2026-07-18;
-> su reemplazo es el split two-node dockerizado de `infra/twonode/` (Fase 2).
+| Repositorio | Qué hace | Puerto |
+|---|---|---|
+| [e-ovrt-vdp](https://github.com/simonll4/e-ovrt-vdp) | La portada: qué es el proyecto, cómo funciona y qué resultados dio | — |
+| **[e-ovrt_media-plane](https://github.com/simonll4/e-ovrt_media-plane)** | **Plano de medios: recibe video o imágenes y detecta personas, cascos y chalecos** ← este repositorio | **`:8080`** |
+| [e-ovrt_control-plane](https://github.com/Pandulc/e-ovrt_control-plane) | Plano de control: aplica las reglas y confirma la alerta cuando la falta se sostiene | `:8081` |
+| [e-ovrt_alert-distribution](https://github.com/simonll4/e-ovrt_alert-distribution) | Distribución: entrega cada alerta confirmada por MQTT | `:8082` |
+| [e-ovrt_experimental-setup](https://github.com/simonll4/e-ovrt_experimental-setup) | Experimentos, resultados, consola web y despliegue de la plataforma completa | `:8090` |
+| [e-ovrt_datasets](https://github.com/Pandulc/e-ovrt_datasets) | Datos: bancos de evaluación, anotaciones de referencia y los scripts que los arman | — |
 
-```
-configs/                # Catálogos de capacidades (ver configs/README.md)
-├── models/             # Catálogo de modelos: un YAML por variante de pesos
-└── datasets/           # Catálogo de fuentes de datos
-#   (los manifiestos de corrida viven en el repo hermano e-ovrt_experimental-setup;
-#    el servicio recibe el request por POST /api/runs)
+## Qué hay en cada carpeta
 
-models/                 # Pesos por familia y linaje (ver models/README.md)
-├── yoloe/{original,finetuned}/
-├── grounding-dino/{original,finetuned}/
-└── mm-grounding-dino/   # familia ARCHIVADA 2026-08-19 (catálogos en configs/_archive/)
-```
+| Carpeta | Qué tiene | Estado |
+|---|---|---|
+| `src/` | El código del servicio (paquete `eovrt_media`) | vigente |
+| `configs/` | Los catálogos: qué modelos y qué conjuntos de imágenes se pueden pedir por su nombre | vigente |
+| `models/` | De dónde sale cada modelo y dónde quedan sus pesos, que no se versionan | vigente, salvo `mm-grounding-dino/`: una familia que se probó y no se usa |
+| `data/` | Lugar para imágenes y videos de prueba propios; git solo guarda las instrucciones | vigente |
+| `tests/` | Las pruebas automáticas | vigente |
+| `scripts/` | Preparar el entorno, descargar los modelos y revisar o configurar una cámara | vigente |
+| `infra/` | Imagen de Docker y despliegue en uno o en dos equipos | vigente |
+| `docs/` | La documentación, con las decisiones y el archivo en listas aparte | vigente |
+| `runs/` | Una carpeta por corrida, con sus resultados | se genera al correr |
 
----
+## Documentación
 
-## Adaptadores soportados
+| Si querés… | Andá a |
+|---|---|
+| encontrar cualquier documento | [`docs/README.md`](docs/README.md) |
+| usar el servicio paso a paso | [Uso](docs/usage.md) |
+| entender cómo está hecho por dentro | [Arquitectura](docs/architecture.md) |
+| leer las detecciones desde otro programa | [El evento](docs/contracts.md#el-evento) |
+| buscar otro objeto | [Las palabras](docs/usage.md#las-palabras) |
+| sumar un modelo, de una familia que ya está o de una nueva | [Agregar un modelo](docs/architecture.md#agregar-un-modelo) |
+| sumar un dato a cada detección, por ejemplo la velocidad | [Cómo sumar un dato al evento](docs/contracts.md#cómo-sumar-un-dato-al-evento) |
+| ver qué se puede cambiar en toda la plataforma | [Qué se puede cambiar, y qué hay que tocar](https://github.com/simonll4/e-ovrt-vdp/blob/main/plataforma/02-arquitectura.md#qué-se-puede-cambiar-y-qué-hay-que-tocar) |
 
-| Modelo          | Adaptador                | Backend       |
-|-----------------|--------------------------|---------------|
-| Grounding DINO  | `grounding_dino`         | Transformers  |
-| YOLOE           | `yoloe`                  | Ultralytics   |
-| Mock (testing)  | `mock`                   | —             |
+Para leer el código, en este orden:
 
-✎ 2026-08-28: la tabla decía `grounding_dino_hf` / `yoloe_ultralytics`; esos son **alias**
-que `models/__init__.py` sigue aceptando, pero los ids canónicos —los que usan los catálogos
-`configs/models/*.yaml` y el mensaje de error del registro ("Opciones: mock, grounding_dino,
-yoloe")— son `grounding_dino` y `yoloe` (`docs/operacion/130`).
-
----
+1. [`service/routers/runs.py`](src/eovrt_media/service/routers/runs.py): por dónde entra un pedido.
+2. [`service/run_manager.py`](src/eovrt_media/service/run_manager.py): arma la corrida.
+3. [`runtime/pipeline.py`](src/eovrt_media/runtime/pipeline.py): el recorrido completo. `run_producer_loop` lee los cuadros y
+   `run_consumer_loop` detecta y guarda.
+4. [`models/base.py`](src/eovrt_media/models/base.py) y [`models/grounding_dino_adapter.py`](src/eovrt_media/models/grounding_dino_adapter.py):
+   qué se le pide a un modelo, y cómo lo cumple uno.
+5. [`postprocessing/detection_normalizer.py`](src/eovrt_media/postprocessing/detection_normalizer.py): de la caja del modelo a la
+   detección.
+6. [`sinks/run_artifact_writer.py`](src/eovrt_media/sinks/run_artifact_writer.py) y [`service/bus_writer.py`](src/eovrt_media/service/bus_writer.py):
+   por dónde sale.
 
 ## Licencia
 

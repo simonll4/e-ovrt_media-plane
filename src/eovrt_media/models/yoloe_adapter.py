@@ -178,9 +178,9 @@ class YOLOEUltralyticsAdapter(BaseDetectorAdapter):
             logger.info(f"Configurando clases YOLOE: {texts}")
             use_half = should_use_half(self.device, self.half_precision)
             if use_half:
-                # set_classes corre el text encoder (reprta) que requiere fp32;
-                # si el modelo ya está en fp16 (por predict anterior) revertimos,
-                # luego volvemos a half y casteamos pe explícitamente
+                # set_classes corre el codificador de texto (MobileCLIP2) y la red auxiliar
+                # (RepRTA) en fp32. Si el modelo ya está en fp16 (por predict anterior) se
+                # vuelve atrás, y después se pasan a half el modelo y los embeddings (pe).
                 self.model.model.float()
             self.model.set_classes(texts)
             self._prompts_set = list(texts)

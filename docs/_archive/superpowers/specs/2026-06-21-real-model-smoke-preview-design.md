@@ -1,5 +1,7 @@
 # Diseño — smoke test con modelos reales y previews
 
+> **Es archivo: un diseño de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 **Objetivo:** validar el pipeline DBE completo con un dataset real y previews anotadas,
 ejecutando Grounding DINO tiny y YOLOE-26s sobre GPU.
 

@@ -1,29 +1,21 @@
-# Data
+# Imágenes y videos de prueba
 
-Este directorio contiene datos de entrada para el plano de medios.
-
-## Estructura
+Acá van las imágenes y los videos propios con los que se quiera probar el servicio. **Git no los guarda**: solo se versionan
+estas páginas.
 
 ```
 data/
-├── samples/          # Muestras pequeñas para pruebas manuales
-│   ├── images/       # Imágenes de prueba (.jpg, .jpeg, .png)
-│   └── videos/       # Videos de prueba (futuro)
-├── raw/              # Datasets crudos (no versionados)
-└── datasets/         # Datasets procesados (no versionados)
+├── samples/
+│   ├── images/     # imágenes de prueba (.jpg, .jpeg, .png)
+│   └── videos/     # videos de prueba
+├── raw/            # material pesado de cada equipo (se crea a mano)
+└── datasets/       # ídem, ya procesado (se crea a mano)
 ```
 
-## Notas
+Qué conviene poner y cómo usarlo está en [images/](samples/images/README.md) y [videos/](samples/videos/README.md).
 
-- Solo `samples/` se versiona en Git.
-- `raw/` y `datasets/` están en `.gitignore` — usar para datasets pesados locales.
-- Las muestras ideales incluyen: personas con/sin casco, con/sin chaleco, escenas de obra, imágenes sin personas.
+## Los conjuntos de datos del proyecto no están acá
 
-## Datasets centralizados (repo hermano)
-
-Los datasets de obra (MOCS, CHV, …) viven de forma centralizada en el repo hermano
-`e-ovrt_datasets` (en `../e-ovrt_datasets/datasets/raw/`). El media-plane los consume
-cross-repo: los catálogos en `configs/datasets/` (p. ej. `chv.yaml`) usan
-un `path` relativo `../e-ovrt_datasets/...`, por lo que **el servicio debe arrancarse
-desde la raíz del media-plane** para que el path resuelva. `data/raw/` queda para datos
-locales puntuales, no como home de los datasets compartidos.
+Viven en el repositorio [`e-ovrt_datasets`](https://github.com/Pandulc/e-ovrt_datasets), que se clona **al lado** de este. Los
+archivos de [`configs/datasets/`](../configs/README.md#catálogos) los nombran con una ruta relativa
+(`../e-ovrt_datasets/...`), así que el servicio se arranca desde la raíz de este repositorio.

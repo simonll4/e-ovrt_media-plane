@@ -1,5 +1,8 @@
 # Catálogo de modelos — YOLOE 26s fine-tuneado T2 (full FT, jornada E-04)
 #
+# Segundo tramo del ajuste fino. No se adoptó: superó la ganancia pedida, pero perdió en las
+# demás clases y en objetos generales (COCO, −71 %).
+#
 # Checkpoint del tier T2 (D-FT-14/15/16): full fine-tuning de 390 tensores /
 # 10.350.308 parámetros con `model.23.reprta.*` y `model.23.savpe.*` CONGELADOS,
 # job Slurm 1167982 (Mendieta ivb, 2026-08-20, SGD lr0=0.01 explícito por enmienda

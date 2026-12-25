@@ -1,5 +1,7 @@
 # Auditoría Pre-Commit — e-ovrt_media-plane
 
+> **Es archivo: un plan de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 **Fecha:** 2026-06-25  
 **Método:** workflow multi-agente (50 agentes, ~1.4M tokens), 8 dimensiones + verificación adversarial por hallazgo  
 **Commit objetivo:** único final — todos los workstreams implementados por Codex  

@@ -2,7 +2,7 @@
 family: yoloe
 variant: yoloe-26m
 lineage: original
-description: "YOLOE medium segmentation (34.9M params). Balance velocidad/precisión (Y-E2)."
+description: "YOLOE-26 medium, pesos de segmentación (34,9 millones de parámetros). No se midió en los resultados finales."
 source: https://github.com/ultralytics/assets/releases/download/v8.4.0/yoloe-26m-seg.pt
 license: AGPL-3.0
 

@@ -1,5 +1,7 @@
 # eovrt-media evaluate — Plan de implementación
 
+> **Es archivo: un plan de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../../../README.md).
+
 > **Registro:** plan ejecutado; los steps implementados quedan marcados con `- [x]`.
 
 **Goal:** Agregar el subcomando `eovrt-media evaluate` que evalúa la calidad de percepción de una corrida contra el BENCH v2, produciendo métricas AP@0.5/clase y CR-01 recall de detección, y persiste `eval_perception.json` en el run dir.

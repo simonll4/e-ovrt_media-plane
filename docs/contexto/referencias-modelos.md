@@ -1,3 +1,7 @@
+# Referencias de los modelos
+
+> **Es archivo: las fuentes que se consultaron para bajar los modelos, de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../README.md).
+
 ### Referencias oficiales de pesos, documentación y descarga
 
 La matriz experimental debe incluir referencias explícitas a la fuente oficial de documentación y pesos de cada familia de modelos. Estas referencias sirven para que los agentes de código sepan dónde verificar nombres de checkpoints, variantes disponibles, ejemplos de uso y cambios de API.
