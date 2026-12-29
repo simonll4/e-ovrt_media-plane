@@ -128,12 +128,13 @@ se corrió (`docker image inspect --format '{{.Id}}' eovrt/media-plane:latest`).
 | | `units_processed`, `units_failed`, `units_dropped` | Cuadros con resultado, errores al leer o procesar, y cuadros descartados porque no se llegó a procesarlos. Los que saltea `stride` no cuentan como descartados. Una imagen que no se pudo abrir no se cuenta: solo queda en el registro del servicio |
 | | `fps_effective` | Cuadros procesados sobre la duración **entera** de la corrida, con la preparación y el cierre. En vivo da menos que la cadencia real |
 | | `avg_`, `p50_`, `p95_` y `p99_latency_ms` | Desde que el cuadro sale de la cola hasta que queda escrito. No incluye prepararlo ni la espera |
-| | `g2a` | Desde que se lee el cuadro hasta el resultado del modelo, con la preparación y la espera en la cola |
+| | `g2a` | Desde que se lee el cuadro hasta el resultado del modelo, con la preparación y la espera en la cola. No incluye el filtrado posterior, la escritura ni el bus ([por qué](architecture.md#las-etapas)) |
+| | `g2a.p95_within_budget` | Si el p95 del G2A queda en 250 ms o menos (`budget_max_ms`). Es una referencia interna, sin la captura: no dice si se cumplió la estimación del informe, que va de la captura al resultado |
 | | `backpressure_wait_ms` | Cuánto esperó la lectura, en total, porque la cola estaba llena |
 | | `scenario` | Por HTTP dice siempre `DBE`. Para saber si fue en vivo, mirar `source_clock`: `wallclock` es una cámara |
 | | `run_descriptor`, `max_queue_size` | La cola que se usa con archivos (8). Con una cámara, la cola es `buffer_size` (2), que está en `effective_config.yaml` |
 | `metrics.jsonl` | `capture_wallclock_ms` | La hora en que se leyó el cuadro |
-| | `latency_total_ms` | Inferencia y postproceso. La latencia de punta a punta por cuadro es `g2a_ms` |
+| | `latency_total_ms` | Inferencia y postproceso. La que suma la preparación y la espera es `g2a_ms` |
 | | `fps_effective` | 1.000 dividido por `latency_total_ms` de ese cuadro: el ritmo que daría ese tiempo, no el que hubo |
 | | `source_path` | El nombre de la fuente, el mismo `source_id` del evento |
 | `errors.jsonl` | `stage`, `unit_id`, `message` | En qué etapa falló, en qué cuadro y por qué |

@@ -79,6 +79,34 @@ Archivos de la corrida y, si se pidió, el bus
 El productor lee y prepara; el consumidor detecta y guarda. Van en hilos distintos (o en equipos distintos) para que una
 cámara no tenga que esperar al modelo. Los objetos que pasan de una etapa a otra están en [contracts.md](contracts.md).
 
+**Los cuadros por segundo no dicen cuánto tarda cada uno**, porque entre los dos hilos hay una cola:
+
+- Con archivos entran ocho cuadros y, si se llena, la lectura espera. No se pierde ninguno, pero cada uno puede esperar mucho
+  más de lo que tarda el modelo.
+- Con una cámara entran dos y, si llega otro, se descarta el más viejo. El atraso no crece, y la sobrecarga se ve en
+  `units_dropped`.
+
+El G2A arranca al leer el cuadro, así que cuenta esa espera; la cadencia se mide aparte ([más abajo](#las-piezas-del-código)).
+Termina cuando `forward()` devuelve las detecciones, con los umbrales y la supresión de duplicados del modelo adentro. El
+`DetectionNormalizer`, la escritura y el bus quedan afuera: el G2A mide lo que cuesta detectar en un cuadro, y las reglas corren en
+otro servicio y deciden sobre varios segundos. En la bibliografía, *Glass-to-Algorithm* es otra cosa: del lente a que la imagen queda
+lista para el algoritmo ([Bachhuber et al., 2018](https://doi.org/10.1109/TMM.2017.2726189)).
+
+Para que no se forme cola, la cámara tiene que entregar menos cuadros por segundo de los que el modelo puede procesar.
+
+## Con qué se ejecuta
+
+| Paso | Con qué | Dónde |
+|---|---|---|
+| Traer el cuadro de una OAK-D | DepthAI. Llega sin comprimir: no hay nada que decodificar | CPU |
+| Traer el cuadro de una cámara IP o de un video | OpenCV con FFmpeg, decodificación por software | CPU |
+| Preparar la imagen | OpenCV, NumPy y PyTorch | CPU |
+| Detectar | PyTorch con CUDA, en media precisión y de a un cuadro: `transformers` para Grounding DINO, `ultralytics` para YOLOE | GPU |
+
+Los modelos corren como se publican, sin exportarlos ni compilarlos. **No se usó** ONNX, ONNX Runtime, TensorRT, `torch.compile`, NVDEC ni
+DeepStream: ningún resultado publicado incluye esas mejoras, y cuánto darían no se midió. Las versiones están en
+[`constraints.txt`](../constraints.txt).
+
 ## Las piezas del código
 
 Un pedido entra por `service/routers/runs.py`; `RunManager` arma la configuración y lanza `execute_run`, en
