@@ -105,8 +105,10 @@ ampliamente cualquier beneficio a esta escala.
 ## 6. Recomendaciones de implementación derivadas
 
 - **Preferir OpenCV sobre PIL en el path de normalización** (decode/resize más rápido y liberación de
-  GIL confiable). Ya es así: el cambio de tamaño se hace con OpenCV (`preprocessing/normalizer.py`) y
-  Pillow queda para abrir las imágenes sueltas (`load_image`).
+  GIL confiable). El cambio de tamaño se hace con OpenCV (`preprocessing/normalizer.py`), pero todos los
+  cuadros, también los de la cámara, pasan antes por Pillow (`load_image`): se convierten a imagen y otra
+  vez a arreglo. Sacar esa conversión se probó en una rama y no se integró: en la configuración final
+  ahorraría menos de 2 ms por cuadro.
 - **Pydantic v2** es adecuado; si el conteo de detecciones por frame fuera alto, usar
   `model_construct()` en el hot path para saltar validación.
 - **`orjson`** para los sinks JSONL si el volumen de escritura creciera.
