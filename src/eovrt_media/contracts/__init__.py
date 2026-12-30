@@ -1,4 +1,4 @@
-"""Módulo de contratos de datos del plano de medios E-OVRT."""
+"""Módulo de contratos de datos del plano de medios E-OVRT-VDP."""
 
 from eovrt_media.contracts.visual_unit import VisualUnit
 from eovrt_media.contracts.detection import RawDetection, Detection

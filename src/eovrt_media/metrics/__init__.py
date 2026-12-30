@@ -1,4 +1,4 @@
-"""Módulo de métricas de rendimiento del plano de medios E-OVRT."""
+"""Módulo de métricas de rendimiento del plano de medios E-OVRT-VDP."""
 
 from eovrt_media.metrics.timers import (
     LatencyTracker,

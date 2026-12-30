@@ -15,7 +15,7 @@ están en [usage.md](usage.md).
 
 `DetectionEvent`, versión `media.detection.v1`, es lo que recibe el resto de la plataforma: uno por imagen o por cuadro,
 el mismo en `detections.jsonl` y en el bus. Este es real: un video propio, en el cuadro en que se confirmó una alerta de
-falta de casco (prueba [ALR-01](https://github.com/simonll4/e-ovrt_experimental-setup/blob/main/results/gen2/ALR-01/README.md)).
+falta de casco (prueba [ALR-01](https://github.com/simonll4/e-ovrt-vdp-experimental-setup/blob/main/results/gen2/ALR-01/README.md)).
 El casco que detecta está sobre un escritorio, no en la cabeza de la persona:
 
 ```json
@@ -101,7 +101,7 @@ servicio lo deja vacío y lo completa el plano de control cuando la corrida lo p
 máscaras entrarían de la misma manera; hoy no están implementadas.
 
 Con esos pasos, el dato queda en `detections.jsonl` y en el bus. Para que una regla lo use y la alerta lo lleve, hay que declararlo también
-en el [plano de control](https://github.com/Pandulc/e-ovrt_control-plane/blob/main/docs/contracts.md#cómo-usar-un-dato-nuevo-del-evento), y en la [distribución](https://github.com/simonll4/e-ovrt_alert-distribution/blob/main/docs/04-contratos-y-artefactos.md#cómo-sumar-un-dato-al-aviso) si tiene que salir en el aviso.
+en el [plano de control](https://github.com/Pandulc/e-ovrt_control-plane/blob/main/docs/contracts.md#cómo-usar-un-dato-nuevo-del-evento), y en la [distribución](https://github.com/simonll4/e-ovrt-vdp-alert-distribution/blob/main/docs/04-contratos-y-artefactos.md#cómo-sumar-un-dato-al-aviso) si tiene que salir en el aviso.
 
 ## Métricas, resumen y procedencia
 

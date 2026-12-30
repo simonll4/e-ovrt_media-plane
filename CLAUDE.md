@@ -38,7 +38,7 @@ Cómo pedir una corrida, seguirla y evaluarla está en [docs/usage.md](docs/usag
 
 El recorrido de una corrida: `service/routers/runs.py` → `RunManager` → `runtime/pipeline.py:execute_run()`, con un hilo que lee y otro que
 detecta. Los catálogos de modelos y de datos están en `configs/`; las palabras que se buscan (`prompts/`) y las corridas (`experiments/`), en
-[`e-ovrt_experimental-setup`](https://github.com/simonll4/e-ovrt_experimental-setup).
+[`e-ovrt-vdp-experimental-setup`](https://github.com/simonll4/e-ovrt-vdp-experimental-setup).
 
 ## Reglas al cambiar el código
 

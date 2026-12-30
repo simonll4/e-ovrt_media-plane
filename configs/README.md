@@ -3,7 +3,7 @@
 Acá viven los **catálogos** del plano de medios: qué modelos y qué fuentes existen.
 Qué se ejecuta y con qué palabras se busca no vive acá: los **archivos de corrida** y
 los **conjuntos de palabras** (*prompt sets*) están en el repositorio hermano
-[`e-ovrt_experimental-setup`](https://github.com/simonll4/e-ovrt_experimental-setup).
+[`e-ovrt-vdp-experimental-setup`](https://github.com/simonll4/e-ovrt-vdp-experimental-setup).
 
 El servicio usa estos catálogos en dos momentos: el modelo se elige al arrancar, con
 `EOVRT_MODEL_REF`, y una fuente del catálogo se nombra en el pedido, con

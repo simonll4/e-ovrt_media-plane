@@ -6,7 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 cd "$PROJECT_DIR"
 
-echo "=== E-OVRT Media Plane — Bootstrap ==="
+echo "=== E-OVRT-VDP Media Plane — Bootstrap ==="
 
 # Crear entorno virtual si no existe
 if [ ! -d ".venv" ]; then

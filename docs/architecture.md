@@ -24,7 +24,7 @@ equipos con Docker está en [`infra/twonode/`](../infra/twonode/README.md). Qué
 [implementation-status.md](implementation-status.md).
 
 El cliente habitual es la consola web, que vive en
-[`e-ovrt_experimental-setup`](https://github.com/simonll4/e-ovrt_experimental-setup/tree/main/webconsole): lanza corridas
+[`e-ovrt-vdp-experimental-setup`](https://github.com/simonll4/e-ovrt-vdp-experimental-setup/tree/main/webconsole): lanza corridas
 con `POST /api/runs` y las sigue por el WebSocket `/api/runs/{id}/stream`. Los pedidos y las respuestas están en
 [usage.md](usage.md); el diseño original del servicio, en
 [2026-07-01-media-plane-service-design.md](_archive/superpowers/specs/2026-07-01-media-plane-service-design.md).
@@ -201,9 +201,9 @@ ejemplo.
 - **Las condiciones de riesgo, las alertas, la persistencia en el tiempo y la identidad de cada persona entre cuadros**:
   [`e-ovrt_control-plane`](https://github.com/Pandulc/e-ovrt_control-plane).
 - **El aviso de cada alerta por MQTT**:
-  [`e-ovrt_alert-distribution`](https://github.com/simonll4/e-ovrt_alert-distribution).
+  [`e-ovrt-vdp-alert-distribution`](https://github.com/simonll4/e-ovrt-vdp-alert-distribution).
 - **La consola web, los experimentos y los resultados**:
-  [`e-ovrt_experimental-setup`](https://github.com/simonll4/e-ovrt_experimental-setup).
+  [`e-ovrt-vdp-experimental-setup`](https://github.com/simonll4/e-ovrt-vdp-experimental-setup).
 - **El ajuste fino de modelos**: se hace fuera; acá solo se catalogan los pesos que resultan, en
   `models/<familia>/finetuned/`, con su archivo en `configs/models/`.
 - **Las métricas de seguimiento de objetos (MOT) y las reglas sobre zonas de la obra**: la plataforma no las implementa.

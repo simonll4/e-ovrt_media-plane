@@ -1,4 +1,4 @@
-# Guía de desarrollo del Media Plane — E-OVRT
+# Guía de desarrollo del Media Plane — E-OVRT-VDP
 
 > **Es archivo: la guía con que se empezó a construir, de junio de 2026.** No cuenta cómo funciona hoy; eso está en [la documentación](../README.md).
 

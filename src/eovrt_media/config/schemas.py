@@ -1,4 +1,4 @@
-"""Esquemas de configuración del plano de medios E-OVRT."""
+"""Esquemas de configuración del plano de medios E-OVRT-VDP."""
 
 from __future__ import annotations
 

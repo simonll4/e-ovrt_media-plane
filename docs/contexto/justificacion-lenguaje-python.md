@@ -62,7 +62,7 @@ Interpreter Lock) es que dos hilos Python no ejecuten bytecode en paralelo.
 > ✎ **2026-12-29 — lo que se midió después.** Este análisis es de antes de medir, y fue optimista. En julio, con la
 > cámara a 1080p y 30 cuadros por segundo, la GPU pasaba buena parte del tiempo esperando, y el GIL era una de las causas:
 > normalizar un cuadro costaba más de 10 ms, no microsegundos, y se normalizaban también los que después se descartaban
-> ([resultados](https://github.com/simonll4/e-ovrt_experimental-setup/blob/main/results/realtime/index.md)). En la
+> ([resultados](https://github.com/simonll4/e-ovrt-vdp-experimental-setup/blob/main/results/realtime/index.md)). En la
 > configuración final, con 960×540 y 5 cuadros por segundo, normalizar cuesta cerca de 1 ms y el argumento vale. La
 > elección de Python no cambia; lo que no se puede decir es que el sistema esté siempre limitado por la GPU.
 

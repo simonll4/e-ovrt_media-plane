@@ -70,7 +70,7 @@ Los comentarios nombran decisiones y diseños del cuaderno interno del equipo. L
 | ADR-009 | La configuración de cada corrida llega con el pedido | [Uso](usage.md) |
 | Spec A, Fase 1 | El diseño con que dejó de ser una línea de comandos y pasó a ser un servicio | [Arquitectura](architecture.md) |
 | EN-0, EN-2 | Con la OAK-D: detectar todo en el equipo (EN-0), o que la cámara descarte antes los cuadros sin personas (EN-2, apagado por defecto) | [La cámara OAK-D](contexto/oak-d-integration.md) |
-| T1, T2, E-04, D-FT-NN | Los dos modelos ajustados por el proyecto y sus decisiones | [El ajuste fino](https://github.com/simonll4/e-ovrt_experimental-setup/blob/main/finetuning/README.md) |
+| T1, T2, E-04, D-FT-NN | Los dos modelos ajustados por el proyecto y sus decisiones | [El ajuste fino](https://github.com/simonll4/e-ovrt-vdp-experimental-setup/blob/main/finetuning/README.md) |
 | DBE, EBE | Corrida sobre archivos y corrida en vivo | [Topologías](contexto/topologias-despliegue-dbe-ebe.md) |
 
 Una ADR de tres cifras es del cuaderno interno, y una de cuatro, de este repositorio: no hablan de lo mismo aunque el número coincida.

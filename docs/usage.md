@@ -159,7 +159,7 @@ en inglés. Una clase puede tener varias, y cada familia de modelos puede llevar
 
 `default` vale para cualquier modelo; `gdino` y `yoloe` la reemplazan en esa familia. Una frase no se puede repetir en el
 conjunto. Los que usó el proyecto están en
-[e-ovrt_experimental-setup](https://github.com/simonll4/e-ovrt_experimental-setup/tree/main/prompts).
+[e-ovrt-vdp-experimental-setup](https://github.com/simonll4/e-ovrt-vdp-experimental-setup/tree/main/prompts).
 
 ### Cuántos cuadros
 
@@ -262,7 +262,7 @@ curl -X DELETE http://localhost:8080/api/preview           # cerrarla
 
 Con `"mode": "detect"` corre también el modelo: hay que agregar `prompts` y se puede fijar
 `"params": {"score_threshold": 0.4}`. Las imágenes llegan por el WebSocket `/api/preview/stream`; la
-[consola web](https://github.com/simonll4/e-ovrt_experimental-setup) las muestra en pantalla.
+[consola web](https://github.com/simonll4/e-ovrt-vdp-experimental-setup) las muestra en pantalla.
 
 Cada mensaje de ese WebSocket es binario: cuatro bytes con el largo del encabezado (un entero, con el byte más alto primero), el
 encabezado en JSON y la imagen en JPEG, de 960 píxeles de ancho como máximo. El encabezado trae `seq`, `ts`, `width`, `height`,
@@ -353,7 +353,7 @@ curl -s http://localhost:8080/api/runs/<run_id>/evaluate          # vuelve a lee
 ```
 
 Las mediciones finales del proyecto no salen de acá sino de sus pruebas registradas:
-[resultados finales](https://github.com/simonll4/e-ovrt_experimental-setup/blob/main/results/README.md).
+[resultados finales](https://github.com/simonll4/e-ovrt-vdp-experimental-setup/blob/main/results/README.md).
 
 ## Repartirlo en dos equipos
 

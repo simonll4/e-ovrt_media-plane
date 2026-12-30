@@ -1,4 +1,4 @@
-"""Módulo de fuentes de datos visuales del plano de medios E-OVRT."""
+"""Módulo de fuentes de datos visuales del plano de medios E-OVRT-VDP."""
 
 from eovrt_media.sources.base import BaseSource
 from eovrt_media.sources.image_folder_source import ImageFolderSource
