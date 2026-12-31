@@ -140,6 +140,20 @@ curl -X POST http://localhost:8080/api/runs -H "Content-Type: application/json" 
 
 - `source_id` sirve para todas: es el nombre con que la fuente aparece en cada detección.
 - `warmup_frames` descarta los primeros cuadros, mientras la cámara acomoda la exposición y el foco.
+- **Las dos cámaras mandan el video sobre TCP.** La OAK-D, con su protocolo, XLink. La cámara IP, por RTSP, con RTP dentro de la misma
+  conexión: OpenCV lo pide así primero y pasa a UDP solo si la cámara lo rechaza. Con TCP no se pierden paquetes; en H.264, uno perdido
+  daña la imagen hasta el próximo cuadro completo. Para usar UDP con la cámara IP, por ejemplo en un enlace donde TCP se
+  atrase, se pone `OPENCV_FFMPEG_CAPTURE_OPTIONS="rtsp_transport;udp"` en el entorno del servicio. Los resultados
+  publicados son con TCP, y las dos formas no se compararon.
+- **Con una cámara IP, la imagen llega con una demora que el G2A no incluye.** El video lo descomprime FFmpeg, dentro de OpenCV, con un hilo por
+  núcleo lógico del equipo, y en vivo cada hilo retiene un cuadro. Con 12 núcleos lógicos son unos 11: 0,7 s a 15 por segundo y 1,1 s a 10. Pasa antes de que la
+  plataforma le ponga la hora al cuadro. Es fija, no crece. Se evita con `OPENCV_FFMPEG_THREADS=1` en el entorno del servicio: un hilo
+  alcanza para 1080p a 15 por segundo. Con archivos no importa, y con la OAK-D no pasa.
+  - **Los resultados publicados con cámara IP la tienen** ([RT-06](https://github.com/simonll4/e-ovrt-vdp-experimental-setup/blob/main/results/gen2/RT-06/README.md)
+    y [RT-08](https://github.com/simonll4/e-ovrt-vdp-experimental-setup/blob/main/results/gen2/RT-08/README.md)): se hicieron sin esa variable, en un
+    equipo de 12 núcleos lógicos. El tiempo hasta la alerta la incluye; el G2A, no.
+  - **Cómo se supo.** Se midió después, en otra computadora: el video de esa misma cámara, enviado por RTSP y leído con 1 y con 12 hilos. Las tomas
+    muestran lo mismo: al empezar salieron de golpe 16 o 17 cuadros, como en esa repetición con 12 hilos (17 y 15). Con uno habrían sido 27.
 - **Con una cámara IP hay que poner siempre `source_id`.** Sin él, el nombre es lo que sigue a la última barra de la URL. Si ahí
   está la clave (`…/user=…_password=…`, `…?password=…`, o `rtsp://usuario:clave@equipo` sin nada después), queda escrita en cada
   línea de `detections.jsonl` y de `metrics.jsonl` y en cada mensaje del bus, y de ahí pasa a los otros servicios.
@@ -388,7 +402,7 @@ corridas del servicio:
 |---|---|
 | `python scripts/check_oak_d.py <ip>` | Comprobar que la OAK-D responde |
 | `python scripts/provision_oak_d.py --ip … --gateway …` | Configurar la red de una OAK-D nueva; se corre desde Windows |
-| `make download-prefilter-blob` | Bajar el detector de personas que la OAK-D puede correr adentro de la cámara |
+| `make download-prefilter-blob` | Bajar el detector de personas que la OAK-D puede correr adentro de la cámara (experimental, apagado por defecto) |
 | `python scripts/probe_rtsp.py --config <archivo>.yaml` | Leer unos cuadros de una cámara IP y medir su cadencia, sin mostrar la clave |
 | `python -m eovrt_media.tools.preannotate_video <clip>.mp4 --out <clip>.xml` | Proponer las cajas de un video con Grounding DINO base, para corregirlas a mano en CVAT (herramienta de anotación). Necesita los pesos y los grupos `gpu` y `dev`; usa la GPU, salvo con `--device cpu` |
 

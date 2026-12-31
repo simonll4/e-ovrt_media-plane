@@ -25,8 +25,9 @@ Describe el código como está hoy. Cómo se usa cada cosa está en [usage.md](u
 | En vivo, en un equipo | Cámara IP u OAK-D. Conserva los cuadros más recientes y descarta los que no llega a procesar |
 | Archivos o en vivo, en dos equipos | El primero lee y prepara; el segundo, con GPU, detecta y guarda. Por la red, con ZeroMQ: el puerto 5555 lleva los cuadros y el 5556, una señal de vida. Con Docker, en [`infra/twonode/`](../infra/twonode/README.md) |
 
-La OAK-D puede además filtrar en la propia cámara los cuadros sin personas, antes de mandarlos (en el informe, «compuerta
-EN-2»). Viene apagado: [cómo se activa y qué se midió](contexto/oak-d-integration.md#prefilter-en-2-y-latencia).
+La OAK-D puede además filtrar en la propia cámara los cuadros donde no ve personas, antes de mandarlos (en el informe,
+«preselección en el borde» o «EN-2»). Es experimental: se probó un solo día, viene apagado y ningún resultado lo usa
+([qué hace, cómo se activa y qué se probó](contexto/oak-d-integration.md#prefilter-en-2-y-latencia)).
 
 ## Cómo corre por dentro
 
@@ -83,6 +84,8 @@ Los archivos que deja cada corrida están en [usage.md](usage.md#leer-los-result
   resumen dice `failed` y el bus, `succeeded`; si se cortó por falta de avance, el resumen dice `failed` y el bus, `stopped`.
 - Una fuente que se corta después del primer cuadro deja la corrida en `succeeded`, con lo que se alcanzó a procesar
   ([cómo darse cuenta](usage.md#seguirla-detenerla-y-borrarla)).
+- Con una cámara IP, el decodificador retiene varios cuadros antes de entregar el primero, y el G2A no lo ve. Los resultados publicados con
+  esa cámara lo tienen, y lo dicen ([cuánto es y cómo evitarlo](usage.md#la-fuente)).
 - En dos equipos, los errores de la fuente y de la preparación de los cuadros no llegan a los archivos de la corrida: una cámara
   que no responde puede dejar `succeeded` con cero cuadros. En un solo equipo esa corrida queda en `failed`.
 - En dos equipos no se registran los cuadros descartados (`/dropped` vacío significa «no se midió», no «no hubo»), el G2A

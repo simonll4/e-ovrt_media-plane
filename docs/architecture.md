@@ -98,14 +98,39 @@ Para que no se forme cola, la cámara tiene que entregar menos cuadros por segun
 
 | Paso | Con qué | Dónde |
 |---|---|---|
-| Traer el cuadro de una OAK-D | DepthAI. Llega sin comprimir: no hay nada que decodificar | CPU |
-| Traer el cuadro de una cámara IP o de un video | OpenCV con FFmpeg, decodificación por software | CPU |
+| Traer el cuadro de una OAK-D | DepthAI, con su protocolo, XLink, sobre TCP. Llega sin comprimir: no hay nada que decodificar | CPU |
+| Traer el cuadro de una cámara IP o de un video | OpenCV con FFmpeg, decodificación por software. La cámara IP, por RTSP, con RTP dentro de la misma conexión TCP | CPU |
 | Preparar la imagen | OpenCV, NumPy y PyTorch | CPU |
 | Detectar | PyTorch con CUDA, en media precisión y de a un cuadro: `transformers` para Grounding DINO, `ultralytics` para YOLOE | GPU |
 
-Los modelos corren como se publican, sin exportarlos ni compilarlos. **No se usó** ONNX, ONNX Runtime, TensorRT, `torch.compile`, NVDEC ni
-DeepStream: ningún resultado publicado incluye esas mejoras, y cuánto darían no se midió. Las versiones están en
-[`constraints.txt`](../constraints.txt).
+**Los pesos son los publicados y no se tocan.** `make download-models` los baja con la versión fijada, y sus huellas se pueden
+[comprobar](../models/README.md#descarga). Lo que elige el proyecto está en `configs/models/` y en la configuración de cada corrida: las
+palabras que se buscan, el tamaño de la imagen, los umbrales, cómo se quitan las cajas repetidas y la precisión. Hay un arreglo en la carga de
+Grounding DINO base, porque la biblioteca fijada deja afuera una parte del archivo
+([cuál](../models/README.md#origen-de-cada-checkpoint)).
+
+**No se exportan ni se compilan.** No se usó ONNX, ONNX Runtime, TensorRT, `torch.compile`, NVDEC ni DeepStream: ningún resultado publicado
+incluye esas mejoras, y cuánto darían no se midió. Las versiones están en [`constraints.txt`](../constraints.txt).
+
+**Por qué PyTorch y no un motor compilado, como TensorRT.** Se consideró en julio, antes de los resultados finales, y quedó afuera:
+
+- Es otra implementación del mismo modelo: puede detectar distinto, y antes de usarla hay que volver a medir.
+- Exportar Grounding DINO lleva más trabajo, porque el texto y la imagen se cruzan adentro del modelo. Hay rutas publicadas; acá no se
+  probaron.
+- YOLOE se exporta fácil, pero el archivo queda con las palabras fijas. Con PyTorch se cambian de una corrida a otra sin preparar nada.
+
+El costo está a la vista: con la cámara a 15 cuadros por segundo, Grounding DINO tiny procesa 5,7 y YOLOE-26s, los 15
+([la prueba](https://github.com/simonll4/e-ovrt-vdp-experimental-setup/blob/main/results/gen2/RT-05/README.md)). Para acelerar la
+plataforma, el modelo es el primer lugar donde mirar, y un motor nuevo entra como [otro adaptador](#agregar-un-modelo).
+
+**Por qué OpenCV con FFmpeg y no NVDEC,** el decodificador de la placa. OpenCV hace falta igual, para preparar la imagen, y con la misma llamada
+lee un archivo y una cámara IP. Trae FFmpeg adentro, que descomprime un cuadro de 1080p en 2 a 4 ms (en una PC de 16 núcleos lógicos), mientras que
+Grounding DINO tarda unos 150. No se comparó con otras bibliotecas, y NVDEC no se probó: con la OAK-D no hay nada que descomprimir, y el OpenCV que
+se instala con `pip` no lo trae. Con la cámara IP en vivo, leer así agrega una demora fija ([cuánto es y cómo evitarla](usage.md#la-fuente)).
+
+La OAK-D también sabe comprimir, y para detectar no se usa: a 960×540 y 5 cuadros por segundo son 31 Mbit/s, que el cable
+lleva de sobra, y con esa cámara no se midió cuánto perdería el detector
+([más detalle](contexto/oak-d-integration.md#por-qué-los-cuadros-van-sin-comprimir)). La cámara IP no da a elegir: entrega H.264.
 
 ## Las piezas del código
 

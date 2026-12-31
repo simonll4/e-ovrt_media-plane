@@ -125,7 +125,8 @@ y el adaptador real. No cambia ninguna salida ni ningún resultado medido.
   clases y puntajes.
 - **Lo que cuestan las máscaras.** Armado como detector desde los mismos pesos
   (`YOLOE("yoloe-26s.yaml").load("yoloe-26s-seg.pt")`, la receta de la documentación), las cajas, clases y puntajes
-  salen idénticos. Las operaciones por cuadro, a 640, bajan de 35,5 a 21,9 GFLOPs en la 26s y de 316,9 a 197,2 en la
+  salen idénticos. (La biblioteca borra una detección si su máscara sale vacía; contado en 254 imágenes con la 26s, no borró
+  ninguna de 1.223.) Las operaciones por cuadro, a 640, bajan de 35,5 a 21,9 GFLOPs en la 26s y de 316,9 a 197,2 en la
   26x: **la rama de máscaras es el 38 %**. El tiempo en GPU no se midió.
 - **Qué implica para la velocidad.** Las cifras de velocidad de YOLOE del proyecto incluyen ese costo. Juega en
   contra de YOLOE frente a Grounding DINO, no a favor.

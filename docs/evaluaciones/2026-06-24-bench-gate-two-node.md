@@ -60,6 +60,9 @@ marginales. Las detecciones con conf ≥ 0.30 son estables entre raw y JPEG.
 **No es un bug de implementación** — es comportamiento esperado de compresión con pérdida
 sobre detecciones borderline.
 
+> ✎ **2026-12-30 — precisión.** De 0.182 a 0.091 no es «la mitad del rendimiento». Este AP se calcula con 11 puntos y salta
+> de a un onceavo: las dos detecciones lo bajaron un solo escalón.
+
 ### Decisión sobre el threshold
 
 Las detecciones perdidas tienen conf < 0.30 (umbral actual: 0.25). En contexto de obra de

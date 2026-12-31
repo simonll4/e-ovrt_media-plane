@@ -69,7 +69,7 @@ Los comentarios nombran decisiones y diseños del cuaderno interno del equipo. L
 | ADR-006, spec 40 | Qué quiere decir que una medida no se pudo calcular, y cómo se mide el G2A | [Los campos que conviene conocer](contracts.md#los-campos-que-conviene-conocer) |
 | ADR-009 | La configuración de cada corrida llega con el pedido | [Uso](usage.md) |
 | Spec A, Fase 1 | El diseño con que dejó de ser una línea de comandos y pasó a ser un servicio | [Arquitectura](architecture.md) |
-| EN-0, EN-2 | Con la OAK-D: detectar todo en el equipo (EN-0), o que la cámara descarte antes los cuadros sin personas (EN-2, apagado por defecto) | [La cámara OAK-D](contexto/oak-d-integration.md) |
+| EN-0, EN-2 | Con la OAK-D: detectar todo en el equipo (EN-0), o que la cámara descarte antes los cuadros donde no ve personas (EN-2, experimental y apagado por defecto) | [La cámara OAK-D](contexto/oak-d-integration.md) |
 | T1, T2, E-04, D-FT-NN | Los dos modelos ajustados por el proyecto y sus decisiones | [El ajuste fino](https://github.com/simonll4/e-ovrt-vdp-experimental-setup/blob/main/finetuning/README.md) |
 | DBE, EBE | Corrida sobre archivos y corrida en vivo | [Topologías](contexto/topologias-despliegue-dbe-ebe.md) |
 

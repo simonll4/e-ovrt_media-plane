@@ -37,7 +37,8 @@ para que no cambie nunca.
 **1. Se provisiona desde Windows, se usa desde WSL.**
 El bootloader se alcanza por **discovery UDP broadcast**, y el NAT de WSL2 no lo deja
 pasar (`Specified device not found`). En cambio el uso normal —lo que hace
-`OakDSource`— es **TCP unicast** contra la IP de la cámara, y desde WSL anda perfecto
+`OakDSource`— es **TCP unicast** contra la IP de la cámara (XLink, el protocolo del SDK,
+por el puerto 11490), y desde WSL anda perfecto
 (verificado: ping 2 ms, frames a 1080p). O sea: el flasheo va desde Windows; el
 media-plane corre desde WSL sin problema.
 
@@ -108,8 +109,21 @@ sin frames con conexión viva ⇒ reconexión); backoff de reconexión interrump
 ## Prefilter EN-2 y latencia
 
 Spec: `docs/_archive/superpowers/specs/2026-07-15-oak-d-prefilter-en2-design.md`.
-Estado: **implementado, default off**. Paridad exacta con EN-0 mientras
+Estado: **experimental, apagado por defecto**. Paridad exacta con EN-0 mientras
 `prefilter.enabled` no se declara.
+
+> **Es un experimento, y ningún resultado del proyecto lo usa.** Se implementó y se probó un solo día, el 15 de julio
+> de 2026, para comprobar que funcionara. No se midió cuántas personas deja de ver. En las pruebas finales la OAK-D mandó
+> todos los cuadros y la detección corrió siempre en la GPU del equipo: con dos redes en cadena, si falta una alerta no se
+> sabe cuál de las dos falló.
+
+### Por qué se puede con esta cámara
+
+Una cámara IP común trae su programa de fábrica y ofrece un video ya comprimido; la plataforma lo recibe. La OAK-D es
+programable: al conectarse, el servicio le carga un *pipeline* que fija qué captura, a qué tamaño y ritmo, y qué manda, y
+cada cuadro trae su hora de captura. Además tiene un procesador (la VPU RVC2) que corre redes chicas compiladas para ese
+chip. Grounding DINO no corre ahí. (Hay cámaras IP que también aceptan programas de terceros; la que usó el proyecto se leyó
+solo como fuente de video.)
 
 ### Qué es
 
@@ -117,7 +131,7 @@ Un gate de personas on-device (compuerta EN-2 de la tesis, Tabla 56): un nodo
 `Script` en la propia cámara reenvía el frame de video al host solo si hay
 evidencia reciente de persona, con sesgo estructural a *fail-open* (el objetivo
 no es detectar bien — eso es tarea del OVD en el host — sino descartar barato
-lo claramente inservible sin arriesgar evidencia). El detector on-device es
+lo claramente inservible, arriesgando la menor evidencia posible). El detector on-device es
 `person-detection-retail-0013` (Open Model Zoo, Apache-2.0), corriendo sobre la
 rama `.preview` full-FOV de la `ColorCamera`; la rama `.video` (la que hoy llega
 al host) no cambia de contenido, solo se reenvía condicionalmente.
@@ -134,6 +148,9 @@ El script reenvía el frame si se cumple **cualquiera** de estas 4 reglas:
 4. **warm-up**: todavía no llegó ningún resultado de la NN desde el arranque
    del pipeline.
 
+**De qué protege y de qué no.** Las reglas 3 y 4 cubren que la red **deje de responder**. No cubren que **se equivoque**:
+si dice que no hay nadie y hay una persona, esos cuadros se pierden, salvo uno por `heartbeat_interval_ms`.
+
 Cada descarte se cuenta (`prefilter_dropped_no_person`) y cada corrida declara
 su config efectiva y sus contadores en el bloque `prefilter` de
 `summary.json` — condición no negociable de EN-2 (Tabla 57: "registrar
@@ -141,8 +158,8 @@ descartes"). **En two-node (EBE distribuido) los contadores no llegan al
 summary en v1** (`counters_available: false, reason: two_node_v1`): el source
 vive en Nodo A y el `RunArtifactWriter` en Nodo B, y todavía no hay canal para
 transportar `prefilter_stats` por el link ZeroMQ (extensión futura, spec §11).
-Por eso las corridas A/B de validación de EN-2 se hacen en single-host, donde
-el registro de descartes es completo.
+Por eso las dos corridas de prueba se hicieron en single-host, donde los contadores
+llegan. Son totales por corrida: no queda una lista de qué cuadros se descartaron.
 
 ### Cómo activarlo
 
@@ -198,6 +215,19 @@ timestamp de device ya traducido al reloj del host por el timesync de DepthAI
 (error < 0.5 ms en PoE). Es puramente informativo — **no cambia el ancla del
 G2A**, que sigue estampándose al leer el frame en host.
 
+### Por qué los cuadros van sin comprimir
+
+La cámara trae un codificador de H.264, H.265 y MJPEG, y la consola lo usa para grabar. Para detectar, los cuadros viajan
+enteros, en NV12:
+
+- **El cable alcanza.** A 960×540 y 5 cuadros por segundo son 31 Mbit/s. A 1080p y 30 serían 746.
+- **Comprimir tiene un costo, y con esta cámara no se midió.** Hay que decodificar en el equipo y se pierde detalle. En
+  [una prueba de junio](../evaluaciones/2026-06-24-bench-gate-two-node.md), con JPEG de calidad 90, lo que cambió fueron
+  detecciones cercanas al umbral.
+
+Con 1080p a 30, o con varias cámaras en el mismo enlace, la salida es comprimir en la cámara. Antes hay que comparar lo que
+se detecta con y sin compresión, con personas de cerca y de lejos.
+
 ### Tuning de NIC (host, PoE)
 
 Recomendación oficial de Luxonis para reducir la carga del Leon CSS en
@@ -207,24 +237,23 @@ dispositivos PoE — es tuning de sistema operativo, no config de la corrida:
 sudo ethtool -C <iface> rx-usecs 1022
 ```
 
-### Corrida A/B de validación
+### Las dos corridas de prueba
 
-EN-2 exige (Tabla 57) comparación contra el flujo sin preselector antes de
-usarse en experimentos que alimenten métricas de tesis. El procedimiento
-manual E2E (misma escena, `prefilter.enabled` true/false, verificando tasa de
-paso con y sin persona y consistencia de los contadores del summary) está
-detallado en el spec §10 y se ejecuta como Task 11 del plan de implementación
-(`docs/_archive/superpowers/specs/2026-07-15-oak-d-prefilter-en2-design.md`).
+EN-2 exige (Tabla 57) una comparación contra el flujo sin preselector antes de
+usarse en experimentos que alimenten métricas de tesis. **Esa comparación no se
+hizo, y por eso el filtro no se usó.** Lo que hay son dos corridas para comprobar
+el funcionamiento, sobre escenas distintas y de distinta duración
+([diseño](../_archive/superpowers/specs/2026-07-15-oak-d-prefilter-en2-design.md), §10).
 
-#### Resultados A/B (ejecutada 2026-07-15) — evidencia Tabla 57
+#### Qué dieron (15 de julio de 2026)
 
 Servicio single-host con `EOVRT_MODEL_REF=grounding-dino/gdino-tiny` (RTX 4060
 Laptop 8 GB, WSL2), cámara del laboratorio (`192.168.1.50`, PoE), fuente `oak_d`
-a `fps: 10`, 1080p, prompts inline `person`/`helmet`/`vest`. Escena **no
-controlada**: en la corrida A hubo una persona en el FOV prácticamente todo el
-tiempo; en la corrida B la escena estuvo mayormente vacía con presencia
-intermitente (lo declaran los propios contadores del prefilter — ese contraste
-de escena hay que tenerlo presente al leer la tabla).
+a `fps: 10`, 1080p, prompts inline `person`/`helmet`/`vest`. Solo corrió este
+servicio: sin reglas ni alertas. Escena **no controlada**: en la corrida A hubo una
+persona en el FOV prácticamente todo el tiempo. De la corrida B no se anotó cuándo
+había una persona. Que estuvo «mayormente vacía» salió de los contadores del propio
+filtro, así que no sirve para saber si descartó bien.
 
 | | **A — EN-0 (sin prefilter)** | **B — EN-2 (prefilter on)** |
 |---|---|---|
@@ -244,10 +273,10 @@ de escena hay que tenerlo presente al leer la tabla).
 
 Lecturas:
 
-- **La compuerta hace exactamente su trabajo**: con escena mayormente vacía, el
-  87 % de los frames se descarta en la cámara y al host llega ~1 frame por
-  `heartbeat_interval_ms` (10 heartbeats en ~25 s de tramos vacíos ≈ 1 cada
-  2 s, como está configurado) más los frames con evidencia de persona.
+- **La compuerta sigue sus reglas**: descartó 206 de 236 frames (87 %) en la
+  cámara, y al host llegó ~1 frame por `heartbeat_interval_ms` (10 heartbeats en
+  ~25 s ≈ 1 cada 2 s, como está configurado) más los frames en que la red vio a
+  una persona. Eso dice que funciona, no que haya descartado bien.
 - **Regla de reenvío por persona + heartbeat, sin caída de la NN on-device**:
   los 18 frames reenviados por regla `person` coinciden en conteo total con
   las **18 detecciones `person`** que reportó GDINO en B; es una coincidencia
@@ -264,30 +293,31 @@ Lecturas:
   sale de solo 19 muestras y varios de sus frames son heartbeats que esperan
   en cola de la compuerta — no es señal de degradación del link).
 - **En A, GDINO es el cuello** (2.88 fps efectivos sobre 10 fps de cámara, GPU
-  saturada); en B la GPU queda ociosa durante los tramos vacíos — el ahorro de
-  cómputo que EN-2 promete para escenas de baja ocupación.
+  saturada); en B le llegan menos frames. **No es un ahorro medido**: no se
+  registró el uso de la GPU, ni el de la red ni el de energía.
 - **Brecha 30 reenviados vs 19 procesados por GDINO**: la compuerta forwardeó
   30 frames (`forwarded_by_reason` suma 18+10+2+0), pero `units_processed` en
   B es 19 — una diferencia de 11 frames que no es pérdida de la compuerta,
-  sino de transporte/cierre: en ambos stops el run se detuvo con frames en
-  vuelo (ver nota operativa de la ventana de drenaje, abajo) y parte de esos
-  11 frames se descartaron host-side por `bounded_freshness`/cola mientras
-  GDINO todavía estaba cargando. El mismo patrón aparece en A: su productor
+  sino del host. Lo más probable es la ráfaga: los 18 frames «por persona» salieron
+  seguidos, a 10 por segundo, y GDINO procesa unos 3, con dos en espera
+  (`bounded_freshness`). Alguno pudo quedar en vuelo al cerrar (ver la nota
+  operativa, abajo). El mismo patrón aparece en A: su productor
   también leyó más frames de los que GDINO llegó a procesar (fuente a
   `fps: 10` durante ~96 s implica ~960 frames leídos contra 277
   `units_processed`), así que la brecha no es un artefacto exclusivo de B ni
   invalida los contadores de la compuerta.
-- **Falsos negativos no medidos**: si el detector on-device se perdió alguna
-  persona dentro de los 206 frames descartados (`dropped_no_person`), estos
-  contadores no lo pueden detectar — y como la escena de A difirió de la de B
-  (A tuvo presencia casi constante), A tampoco sirve de referencia para
-  estimarlo. Queda pendiente una corrida con escena controlada y GT para
-  medir la tasa de falsos negativos de la compuerta.
+- **Falsos negativos no medidos, y hay un indicio de que los hubo**: los
+  contadores no dicen si en los 206 frames descartados había una persona, y la
+  corrida A no sirve de referencia. Pero de los 30 frames que llegaron, GDINO
+  analizó 19 y marcó 18 personas, y once o más de esos 19 tuvieron que ser de
+  rutina o de arranque: la red de la cámara no había visto a nadie. Lo más probable
+  es que haya dejado de ver a alguien. No se puede comprobar, porque las
+  detecciones de esa corrida no se conservaron. Antes de usar el filtro haría falta
+  una corrida con escena controlada y GT.
 - Nota operativa: en ambos stops el consumer registró "ventana de drenaje
   agotada tras request_stop() sin END del productor" y forzó la salida; los
   artefactos quedaron completos y `errors.jsonl` vacío en ambos, pero el
-  productor `oak_d` tarda más que la ventana de drenaje en emitir su END —
-  esta es la causa principal de la brecha 30→19 señalada arriba.
+  productor `oak_d` tarda más que la ventana de drenaje en emitir su END.
 
 ## Verificación E2E con hardware (ejecutada 2026-07-13)
 
